@@ -1,0 +1,17 @@
+{% if gigs %}
+    <div class="grid gig-grid">
+        {% for gig in gigs %}
+            <article class="panel gig-card stack">
+                <p class="category">{{ gig.category }}</p>
+                <h2><a href="{{ url_for('gig_detail', gig_id=gig.id) }}">{{ gig.title }}</a></h2>
+                <p class="muted">{{ gig.description|truncate(150) }}</p>
+                <div class="gig-card-meta">
+                    <a href="{{ url_for('public_profile', profile_id=gig.freelancer_id) }}">{{ gig.freelancer_name }}</a>
+                    <span>From <strong>${{ "%.2f"|format(gig.packages|map(attribute="price")|min) }}</strong></span>
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+{% else %}
+    <p class="panel muted">No gigs have been published yet.</p>
+{% endif %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ profile.name }} · AI Projects and Services{% endblock %}
+{% block content %}
+<header class="page-heading gig-heading">
+    <a class="back-link" href="{{ url_for('gigs') }}">← All gigs</a>
+    <h1>{{ profile.name }}</h1>
+    {% if profile.bio %}<p class="muted preserve-lines">{{ profile.bio }}</p>{% endif %}
+    {% if profile.skills %}<p><strong>Skills</strong><br><span class="muted preserve-lines">{{ profile.skills }}</span></p>{% endif %}
+</header>
+<section aria-labelledby="profile-gigs">
+    <h2 id="profile-gigs">Gigs</h2>
+    {% include "_gig_cards.html" %}
+</section>
+{% endblock %}

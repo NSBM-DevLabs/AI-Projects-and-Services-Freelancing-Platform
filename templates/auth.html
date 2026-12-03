@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% set signing_up = mode == "signup" %}
+{% block title %}{{ "Create an account" if signing_up else "Log in" }}{% endblock %}
+{% block content %}
+<section class="form-panel stack">
+    <header>
+        <h1>{{ "Create a " ~ role ~ " account" if signing_up else "Log in" }}</h1>
+        {% if next_path %}
+        <p class="muted">Continue to your selected package after signing in.</p>
+        {% endif %}
+    </header>
+    <form method="post" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if next_path %}<input type="hidden" name="next" value="{{ next_path }}">{% endif %}
+        {% if signing_up %}
+        <div class="field">
+            <label for="name">Name</label>
+            <input id="name" name="name" autocomplete="name" maxlength="80" required value="{{ request.form.get('name', '') }}">
+        </div>
+        {% endif %}
+        <div class="field">
+            <label for="email">Email</label>
+            <input id="email" type="email" name="email" autocomplete="username" maxlength="254" required value="{{ request.form.get('email', '') }}">
+        </div>
+        <div class="field">
+            <label for="password">Password</label>
+            <input id="password" type="password" name="password" autocomplete="{{ 'new-password' if signing_up else 'current-password' }}" {% if signing_up %}minlength="8" aria-describedby="password-help"{% endif %} maxlength="128" required>
+            {% if signing_up %}<small id="password-help">Use at least 8 characters.</small>{% endif %}
+        </div>
+        <div><button class="button" type="submit">{{ "Create account" if signing_up else "Log in" }}</button></div>
+    </form>
+    {% if signing_up %}
+    <p>Already have an account? <a href="{{ url_for('login', next=next_path or none) }}">Log in</a>.</p>
+    {% else %}
+    <p>New here? <a href="{{ url_for('signup', role='client', next=next_path or none) }}">Create a client account</a>.
+        {% if not next_path %}<a href="{{ url_for('signup', role='freelancer') }}">Become a freelancer</a>.{% endif %}
+    </p>
+    {% endif %}
+</section>
+{% endblock %}

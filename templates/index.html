@@ -1,15 +1,23 @@
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>AI Projects and Services</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-</head>
-<body>
-    <main>
-        <h1>AI Projects and Services</h1>
-        <p>A marketplace for clients and freelancers offering AI services.</p>
-    </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+    <h1>Find a freelancer for<br class="desktop-break"> your next AI project.</h1>
+    <p>Explore AI services, choose a package, and share what you need with the freelancer before work begins.</p>
+    <div class="actions">
+        <a class="button" href="{{ url_for('gigs') }}">Browse services</a>
+        {% if not current_user %}
+            <a class="button button-secondary" href="{{ url_for('signup', role='freelancer') }}">Become a Freelancer</a>
+        {% endif %}
+    </div>
+</section>
+<section class="grid home-paths" aria-label="Who the marketplace is for">
+    <div class="panel">
+        <h2>Find the right service</h2>
+        <p class="muted">Compare packages by what’s included, price, and delivery time. Send a short brief when you’re ready.</p>
+    </div>
+    <div class="panel">
+        <h2>Offer your AI expertise</h2>
+        <p class="muted">Create a freelancer profile, publish service packages, and decide which requests you can take on.</p>
+    </div>
+</section>
+{% endblock %}

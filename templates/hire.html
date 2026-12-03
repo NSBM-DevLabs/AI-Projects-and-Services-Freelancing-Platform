@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Request {{ package.name }}{% endblock %}
+{% block content %}
+<section class="form-panel stack">
+    <a href="{{ url_for('gig_detail', gig_id=gig.id) }}">Back to gig</a>
+    <header>
+        <h1>Request this package</h1>
+        <p class="muted">Send your brief to {{ gig.freelancer_name }} for a response.</p>
+    </header>
+    <div class="panel">
+        <h2>{{ gig.title }}</h2>
+        <p><strong>{{ package.name }}</strong> · USD {{ "%.2f"|format(package.price) }} · {{ package.delivery_days }} {{ 'day' if package.delivery_days == 1 else 'days' }}</p>
+        <p>{{ package.description }}</p>
+    </div>
+    <form method="post" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+            <label for="brief">What do you need?</label>
+            <textarea id="brief" name="brief" rows="6" required maxlength="2000" aria-describedby="brief-help">{{ request.form.get('brief', '') }}</textarea>
+            <small id="brief-help">Briefly describe the work and ask the freelancer if they can do it.</small>
+        </div>
+        <div><button class="button" type="submit">Send request</button></div>
+    </form>
+</section>
+{% endblock %}

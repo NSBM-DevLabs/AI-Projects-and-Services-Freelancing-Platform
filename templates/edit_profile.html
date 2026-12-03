@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Edit profile{% endblock %}
+{% block content %}
+<section class="form-panel stack">
+    <header>
+        <h1>Edit your freelancer profile</h1>
+        <p class="muted">Visitors can see these details on your public profile.</p>
+    </header>
+    <form method="post" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+            <label for="name">Display name</label>
+            <input id="name" name="name" autocomplete="name" maxlength="80" required value="{{ request.form.get('name', profile.name) }}">
+        </div>
+        <div class="field">
+            <label for="bio">Bio</label>
+            <textarea id="bio" name="bio" rows="5" maxlength="1000" required>{{ request.form.get('bio', profile.bio) }}</textarea>
+        </div>
+        <div class="field">
+            <label for="skills">Skills</label>
+            <input id="skills" name="skills" maxlength="300" required placeholder="e.g. Computer vision, Python" value="{{ request.form.get('skills', profile.skills) }}">
+        </div>
+        <div class="actions">
+            <button class="button" type="submit">Save profile</button>
+            <a href="{{ url_for('dashboard') }}">Back to dashboard</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

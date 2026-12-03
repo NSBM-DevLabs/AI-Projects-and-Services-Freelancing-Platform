@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<section class="stack">
+    <header>
+        <h1>{{ "Freelancer dashboard" if current_user.role == "freelancer" else "Client dashboard" }}</h1>
+        {% if current_user.role == "freelancer" %}
+        <div class="actions">
+            <a href="{{ url_for('new_gig') }}" class="button">Publish a gig</a>
+            <a href="{{ url_for('edit_profile') }}">Edit profile</a>
+        </div>
+        {% else %}
+        <a href="{{ url_for('gigs') }}" class="button">Browse gigs</a>
+        {% endif %}
+    </header>
+    {% if current_user.role == "freelancer" %}
+    <section aria-labelledby="gigs-heading" class="stack">
+        <h2 id="gigs-heading">Your gigs</h2>
+        {% if owned_gigs %}
+        <ul>
+            {% for gig in owned_gigs %}
+            <li><a href="{{ url_for('gig_detail', gig_id=gig.id) }}">{{ gig.title }}</a></li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="muted">Your gigs will appear here after you publish them.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+    <section aria-labelledby="requests-heading" class="stack">
+        <h2 id="requests-heading">{{ "Incoming requests" if current_user.role == "freelancer" else "Your requests" }}</h2>
+        {% for item in requests %}
+        <article class="panel stack">
+            <header>
+                <h3>{{ item.gig_title }}</h3>
+                <p>{{ item.package_name }} · USD {{ "%.2f"|format(item.price) }} · {{ item.delivery_days }} {{ 'day' if item.delivery_days == 1 else 'days' }}</p>
+                <p>{{ "From " ~ item.client_name if current_user.role == "freelancer" else "Sent to " ~ item.freelancer_name }} · <strong>{{ item.status|capitalize }}</strong></p>
+            </header>
+            <div>
+                <h4>Client brief</h4>
+                <p class="preserve-lines">{{ item.brief }}</p>
+            </div>
+            {% if item.reply %}
+            <div>
+                <h4>Freelancer reply</h4>
+                <p class="preserve-lines">{{ item.reply }}</p>
+            </div>
+            {% endif %}
+            {% if current_user.role == "freelancer" and item.status == "pending" %}
+            <form method="post" action="{{ url_for('respond', request_id=item.id) }}" class="stack">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="field">
+                    <label for="reply-{{ item.id }}">Reply (optional)</label>
+                    <textarea id="reply-{{ item.id }}" name="reply" rows="3" maxlength="1000"></textarea>
+                </div>
+                <div class="actions">
+                    <button type="submit" class="button" name="decision" value="accepted">Accept request</button>
+                    <button type="submit" class="button button-secondary" name="decision" value="declined">Decline request</button>
+                </div>
+            </form>
+            {% endif %}
+        </article>
+        {% else %}
+        <p class="muted">You have no requests yet.</p>
+        {% endfor %}
+    </section>
+    <section aria-labelledby="projects-heading" class="stack">
+        <h2 id="projects-heading">Your projects</h2>
+        {% for project in projects %}
+        <article class="panel">
+            <h3>{{ project.gig_title }}</h3>
+            <p>Client: {{ project.client_name }} · Freelancer: {{ project.freelancer_name }}</p>
+            <p><strong>{{ project.status|capitalize }}</strong></p>
+        </article>
+        {% else %}
+        <p class="muted">Projects appear here when a request is accepted.</p>
+        {% endfor %}
+    </section>
+</section>
+{% endblock %}
