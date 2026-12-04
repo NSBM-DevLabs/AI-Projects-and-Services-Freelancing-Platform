@@ -280,3 +280,306 @@ CREATE TABLE dbo.AIService (
     )
 );
 GO
+
+-- Projects and proposals
+
+-- Project table
+
+CREATE TABLE dbo.Project (
+    ProjectID INT IDENTITY(1,1) NOT NULL,
+    ClientID INT NOT NULL,
+    CategoryID INT NOT NULL,
+    Title NVARCHAR(200) NOT NULL,
+    Description NVARCHAR(MAX) NOT NULL,
+    ProjectType VARCHAR(20) NOT NULL
+        CONSTRAINT DF_Project_ProjectType DEFAULT ('Posted'),
+    Budget DECIMAL(12,2) NOT NULL,
+    Deadline DATETIME2(0) NOT NULL,
+    Status VARCHAR(20) NOT NULL
+        CONSTRAINT DF_Project_Status DEFAULT ('Open'),
+    CreatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_Project_CreatedAt DEFAULT (SYSUTCDATETIME()),
+    UpdatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_Project_UpdatedAt DEFAULT (SYSUTCDATETIME()),
+
+    CONSTRAINT PK_Project PRIMARY KEY (ProjectID),
+
+    CONSTRAINT FK_Project_Client FOREIGN KEY (ClientID)
+        REFERENCES dbo.Client (ClientID),
+
+    CONSTRAINT FK_Project_AICategory FOREIGN KEY (CategoryID)
+        REFERENCES dbo.AICategory (CategoryID),
+
+    CONSTRAINT CK_Project_Title CHECK (
+        LEN(TRIM(Title)) > 0
+    ),
+    CONSTRAINT CK_Project_Description CHECK (
+        LEN(TRIM(Description)) > 0
+    ),
+    CONSTRAINT CK_Project_ProjectType CHECK (
+        ProjectType IN ('Posted', 'Service')
+    ),
+    CONSTRAINT CK_Project_Budget CHECK (
+        Budget > 0
+    ),
+    CONSTRAINT CK_Project_Deadline CHECK (
+        Deadline > CreatedAt
+    ),
+    CONSTRAINT CK_Project_Status CHECK (
+        Status IN (
+            'Open', 'Assigned', 'InProgress',
+            'Submitted', 'Completed', 'Cancelled'
+        )
+    ),
+    CONSTRAINT CK_Project_UpdatedAt CHECK (
+        UpdatedAt >= CreatedAt
+    )
+);
+GO
+
+-- Project requirement table
+
+CREATE TABLE dbo.ProjectRequirement (
+    RequirementID INT IDENTITY(1,1) NOT NULL,
+    ProjectID INT NOT NULL,
+    RequirementTitle NVARCHAR(200) NOT NULL,
+    Description NVARCHAR(MAX) NOT NULL,
+    IsMandatory BIT NOT NULL
+        CONSTRAINT DF_ProjectRequirement_IsMandatory DEFAULT (1),
+    CreatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_ProjectRequirement_CreatedAt DEFAULT (SYSUTCDATETIME()),
+    UpdatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_ProjectRequirement_UpdatedAt DEFAULT (SYSUTCDATETIME()),
+
+    CONSTRAINT PK_ProjectRequirement PRIMARY KEY (RequirementID),
+
+    CONSTRAINT FK_ProjectRequirement_Project FOREIGN KEY (ProjectID)
+        REFERENCES dbo.Project (ProjectID),
+
+    CONSTRAINT CK_ProjectRequirement_RequirementTitle CHECK (
+        LEN(TRIM(RequirementTitle)) > 0
+    ),
+    CONSTRAINT CK_ProjectRequirement_Description CHECK (
+        LEN(TRIM(Description)) > 0
+    ),
+    CONSTRAINT CK_ProjectRequirement_UpdatedAt CHECK (
+        UpdatedAt >= CreatedAt
+    )
+);
+GO
+
+-- Project skill table
+
+CREATE TABLE dbo.ProjectSkill (
+    ProjectID INT NOT NULL,
+    SkillID INT NOT NULL,
+    MinimumProficiency VARCHAR(20) NOT NULL
+        CONSTRAINT DF_ProjectSkill_MinimumProficiency
+        DEFAULT ('Beginner'),
+    IsMandatory BIT NOT NULL
+        CONSTRAINT DF_ProjectSkill_IsMandatory
+        DEFAULT (1),
+
+    CONSTRAINT PK_ProjectSkill
+        PRIMARY KEY (ProjectID, SkillID),
+
+    CONSTRAINT FK_ProjectSkill_Project
+        FOREIGN KEY (ProjectID)
+        REFERENCES dbo.Project (ProjectID),
+
+    CONSTRAINT FK_ProjectSkill_AISkill
+        FOREIGN KEY (SkillID)
+        REFERENCES dbo.AISkill (SkillID),
+
+    CONSTRAINT CK_ProjectSkill_MinimumProficiency CHECK (
+        MinimumProficiency IN (
+            'Beginner', 'Intermediate',
+            'Advanced', 'Expert'
+        )
+    )
+);
+GO
+
+-- Project status history table
+
+CREATE TABLE dbo.ProjectStatusHistory (
+    HistoryID BIGINT IDENTITY(1,1) NOT NULL,
+    ProjectID INT NOT NULL,
+    PreviousStatus VARCHAR(20) NULL,
+    NewStatus VARCHAR(20) NOT NULL,
+    ChangedByUserID INT NULL,
+    ChangedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_ProjectStatusHistory_ChangedAt
+        DEFAULT SYSUTCDATETIME(),
+
+    CONSTRAINT PK_ProjectStatusHistory
+        PRIMARY KEY (HistoryID),
+
+    CONSTRAINT FK_ProjectStatusHistory_Project
+        FOREIGN KEY (ProjectID)
+        REFERENCES dbo.Project (ProjectID),
+
+    CONSTRAINT FK_ProjectStatusHistory_UserAccount
+        FOREIGN KEY (ChangedByUserID)
+        REFERENCES dbo.UserAccount (UserID),
+
+    CONSTRAINT CK_ProjectStatusHistory_PreviousStatus CHECK (
+        PreviousStatus IS NULL
+        OR PreviousStatus IN (
+            'Open', 'Assigned', 'InProgress',
+            'Submitted', 'Completed', 'Cancelled'
+        )
+    ),
+
+    CONSTRAINT CK_ProjectStatusHistory_NewStatus CHECK (
+        NewStatus IN (
+            'Open', 'Assigned', 'InProgress',
+            'Submitted', 'Completed', 'Cancelled'
+        )
+    ),
+
+    CONSTRAINT CK_ProjectStatusHistory_StatusChange CHECK (
+        PreviousStatus IS NULL
+        OR PreviousStatus <> NewStatus
+    )
+);
+GO
+
+-- Proposal table
+
+CREATE TABLE dbo.Proposal (
+    ProposalID INT IDENTITY(1,1) NOT NULL,
+    ProjectID INT NOT NULL,
+    FreelancerID INT NOT NULL,
+    CoverLetter NVARCHAR(MAX) NOT NULL,
+    ProposedAmount DECIMAL(12,2) NOT NULL,
+    EstimatedDeliveryDays SMALLINT NOT NULL,
+    Status VARCHAR(20) NOT NULL
+        CONSTRAINT DF_Proposal_Status DEFAULT 'Pending',
+    SubmittedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_Proposal_SubmittedAt DEFAULT SYSUTCDATETIME(),
+    UpdatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_Proposal_UpdatedAt DEFAULT SYSUTCDATETIME(),
+    DecisionAt DATETIME2(0) NULL,
+
+    CONSTRAINT PK_Proposal
+        PRIMARY KEY (ProposalID),
+
+    CONSTRAINT FK_Proposal_Project
+        FOREIGN KEY (ProjectID)
+        REFERENCES dbo.Project (ProjectID),
+
+    CONSTRAINT FK_Proposal_Freelancer
+        FOREIGN KEY (FreelancerID)
+        REFERENCES dbo.Freelancer (FreelancerID),
+
+    CONSTRAINT UQ_Proposal_Project_Freelancer
+        UNIQUE (ProjectID, FreelancerID),
+
+    CONSTRAINT UQ_Proposal_AssignmentReference
+        UNIQUE (ProposalID, ProjectID, FreelancerID),
+
+    CONSTRAINT CK_Proposal_CoverLetter CHECK (
+        LEN(TRIM(CoverLetter)) > 0
+    ),
+
+    CONSTRAINT CK_Proposal_ProposedAmount CHECK (
+        ProposedAmount > 0
+    ),
+
+    CONSTRAINT CK_Proposal_EstimatedDeliveryDays CHECK (
+        EstimatedDeliveryDays > 0
+    ),
+
+    CONSTRAINT CK_Proposal_Status CHECK (
+        Status IN (
+            'Pending', 'Accepted',
+            'Rejected', 'Withdrawn'
+        )
+    ),
+
+    CONSTRAINT CK_Proposal_DecisionAt CHECK (
+        (Status = 'Pending' AND DecisionAt IS NULL)
+        OR
+        (
+            Status IN ('Accepted', 'Rejected', 'Withdrawn')
+            AND DecisionAt IS NOT NULL
+            AND DecisionAt >= SubmittedAt
+        )
+    ),
+
+    CONSTRAINT CK_Proposal_UpdatedAt CHECK (
+        UpdatedAt >= SubmittedAt
+    )
+);
+GO
+
+-- Allow only one accepted proposal per project
+
+CREATE UNIQUE INDEX IX_Proposal_OneAcceptedPerProject
+ON dbo.Proposal (ProjectID)
+WHERE Status = 'Accepted';
+GO
+
+-- Service request table
+
+CREATE TABLE dbo.ServiceRequest (
+    RequestID INT IDENTITY(1,1) NOT NULL,
+    ClientID INT NOT NULL,
+    ServiceID INT NOT NULL,
+    Requirements NVARCHAR(MAX) NOT NULL,
+    RequestedAmount DECIMAL(12,2) NOT NULL,
+    RequestedDeliveryDays SMALLINT NOT NULL,
+    Status VARCHAR(20) NOT NULL
+        CONSTRAINT DF_ServiceRequest_Status DEFAULT 'Pending',
+    RequestedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_ServiceRequest_RequestedAt DEFAULT SYSUTCDATETIME(),
+    UpdatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_ServiceRequest_UpdatedAt DEFAULT SYSUTCDATETIME(),
+    DecisionAt DATETIME2(0) NULL,
+
+    CONSTRAINT PK_ServiceRequest
+        PRIMARY KEY (RequestID),
+
+    CONSTRAINT FK_ServiceRequest_Client
+        FOREIGN KEY (ClientID)
+        REFERENCES dbo.Client (ClientID),
+
+    CONSTRAINT FK_ServiceRequest_AIService
+        FOREIGN KEY (ServiceID)
+        REFERENCES dbo.AIService (ServiceID),
+
+    CONSTRAINT CK_ServiceRequest_Requirements CHECK (
+        LEN(TRIM(Requirements)) > 0
+    ),
+
+    CONSTRAINT CK_ServiceRequest_RequestedAmount CHECK (
+        RequestedAmount > 0
+    ),
+
+    CONSTRAINT CK_ServiceRequest_RequestedDeliveryDays CHECK (
+        RequestedDeliveryDays > 0
+    ),
+
+    CONSTRAINT CK_ServiceRequest_Status CHECK (
+        Status IN (
+            'Pending', 'Accepted', 'Rejected', 'Cancelled'
+        )
+    ),
+
+    CONSTRAINT CK_ServiceRequest_DecisionAt CHECK (
+        (Status = 'Pending' AND DecisionAt IS NULL)
+        OR
+        (
+            Status IN ('Accepted', 'Rejected', 'Cancelled')
+            AND DecisionAt IS NOT NULL
+            AND DecisionAt >= RequestedAt
+            AND DecisionAt <= UpdatedAt
+        )
+    ),
+
+    CONSTRAINT CK_ServiceRequest_UpdatedAt CHECK (
+        UpdatedAt >= RequestedAt
+    )
+);
+GO
