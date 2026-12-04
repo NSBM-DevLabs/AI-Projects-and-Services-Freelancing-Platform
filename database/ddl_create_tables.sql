@@ -583,3 +583,281 @@ CREATE TABLE dbo.ServiceRequest (
     )
 );
 GO
+
+-- Assignments, payments, reviews and disputes
+
+-- Assignment table
+
+CREATE TABLE dbo.Assignment (
+    AssignmentID INT IDENTITY(1,1) NOT NULL,
+    ProjectID INT NOT NULL,
+    FreelancerID INT NOT NULL,
+    ProposalID INT NULL,
+    RequestID INT NULL,
+    AgreedAmount DECIMAL(12,2) NOT NULL,
+    AssignedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_Assignment_AssignedAt DEFAULT (SYSUTCDATETIME()),
+    DueAt DATETIME2(0) NOT NULL,
+    CompletedAt DATETIME2(0) NULL,
+    Status VARCHAR(20) NOT NULL
+        CONSTRAINT DF_Assignment_Status DEFAULT ('Active'),
+    UpdatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_Assignment_UpdatedAt DEFAULT (SYSUTCDATETIME()),
+
+    CONSTRAINT PK_Assignment PRIMARY KEY (AssignmentID),
+
+    CONSTRAINT FK_Assignment_Project FOREIGN KEY (ProjectID)
+        REFERENCES dbo.Project (ProjectID),
+
+    CONSTRAINT FK_Assignment_Freelancer FOREIGN KEY (FreelancerID)
+        REFERENCES dbo.Freelancer (FreelancerID),
+
+    CONSTRAINT FK_Assignment_Proposal
+        FOREIGN KEY (ProposalID, ProjectID, FreelancerID)
+        REFERENCES dbo.Proposal
+            (ProposalID, ProjectID, FreelancerID),
+
+    CONSTRAINT FK_Assignment_ServiceRequest FOREIGN KEY (RequestID)
+        REFERENCES dbo.ServiceRequest (RequestID),
+
+    CONSTRAINT UQ_Assignment_ProjectID UNIQUE (ProjectID),
+
+    CONSTRAINT CK_Assignment_Origin CHECK (
+        (ProposalID IS NOT NULL AND RequestID IS NULL)
+        OR
+        (ProposalID IS NULL AND RequestID IS NOT NULL)
+    ),
+
+    CONSTRAINT CK_Assignment_AgreedAmount CHECK (
+        AgreedAmount > 0
+    ),
+
+    CONSTRAINT CK_Assignment_DueAt CHECK (
+        DueAt > AssignedAt
+    ),
+
+    CONSTRAINT CK_Assignment_Status CHECK (
+        Status IN ('Active', 'Completed', 'Cancelled')
+    ),
+
+    CONSTRAINT CK_Assignment_CompletedAt CHECK (
+        (
+            Status = 'Completed'
+            AND CompletedAt IS NOT NULL
+            AND CompletedAt >= AssignedAt
+            AND CompletedAt <= UpdatedAt
+        )
+        OR
+        (
+            Status IN ('Active', 'Cancelled')
+            AND CompletedAt IS NULL
+        )
+    ),
+
+    CONSTRAINT CK_Assignment_UpdatedAt CHECK (
+        UpdatedAt >= AssignedAt
+    )
+);
+GO
+
+-- Prevent reuse of a proposal
+CREATE UNIQUE INDEX IX_Assignment_ProposalID
+ON dbo.Assignment (ProposalID)
+WHERE ProposalID IS NOT NULL;
+GO
+
+-- Prevent reuse of a service request
+CREATE UNIQUE INDEX IX_Assignment_RequestID
+ON dbo.Assignment (RequestID)
+WHERE RequestID IS NOT NULL;
+GO
+
+-- Payment table
+
+CREATE TABLE dbo.Payment (
+    PaymentID INT IDENTITY(1,1) NOT NULL,
+    AssignmentID INT NOT NULL,
+    TransactionReference NVARCHAR(100) NOT NULL,
+    Amount DECIMAL(12,2) NOT NULL,
+    PaymentMethod VARCHAR(30) NOT NULL,
+    Status VARCHAR(20) NOT NULL
+        CONSTRAINT DF_Payment_Status DEFAULT ('Pending'),
+    CreatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_Payment_CreatedAt DEFAULT (SYSUTCDATETIME()),
+    PaidAt DATETIME2(0) NULL,
+    RefundedAt DATETIME2(0) NULL,
+    UpdatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_Payment_UpdatedAt DEFAULT (SYSUTCDATETIME()),
+
+    CONSTRAINT PK_Payment PRIMARY KEY (PaymentID),
+
+    CONSTRAINT FK_Payment_Assignment FOREIGN KEY (AssignmentID)
+        REFERENCES dbo.Assignment (AssignmentID),
+
+    CONSTRAINT UQ_Payment_TransactionReference
+        UNIQUE (TransactionReference),
+
+    CONSTRAINT CK_Payment_TransactionReference CHECK (
+        LEN(TRIM(TransactionReference)) > 0
+    ),
+
+    CONSTRAINT CK_Payment_Amount CHECK (
+        Amount > 0
+    ),
+
+    CONSTRAINT CK_Payment_PaymentMethod CHECK (
+        PaymentMethod IN (
+            'Card', 'BankTransfer', 'DigitalWallet'
+        )
+    ),
+
+    CONSTRAINT CK_Payment_Status CHECK (
+        Status IN (
+            'Pending', 'Completed', 'Failed',
+            'Cancelled', 'Refunded'
+        )
+    ),
+
+    CONSTRAINT CK_Payment_PaidAt CHECK (
+        (
+            Status IN ('Completed', 'Refunded')
+            AND PaidAt IS NOT NULL
+            AND PaidAt >= CreatedAt
+            AND PaidAt <= UpdatedAt
+        )
+        OR
+        (
+            Status IN ('Pending', 'Failed', 'Cancelled')
+            AND PaidAt IS NULL
+        )
+    ),
+
+    CONSTRAINT CK_Payment_RefundedAt CHECK (
+        (
+            Status = 'Refunded'
+            AND RefundedAt IS NOT NULL
+            AND PaidAt IS NOT NULL
+            AND RefundedAt >= PaidAt
+            AND RefundedAt <= UpdatedAt
+        )
+        OR
+        (
+            Status IN (
+                'Pending', 'Completed', 'Failed', 'Cancelled'
+            )
+            AND RefundedAt IS NULL
+        )
+    ),
+
+    CONSTRAINT CK_Payment_UpdatedAt CHECK (
+        UpdatedAt >= CreatedAt
+    )
+);
+GO
+
+-- Review table
+
+CREATE TABLE dbo.Review (
+    ReviewID INT IDENTITY(1,1) NOT NULL,
+    AssignmentID INT NOT NULL,
+    ReviewerUserID INT NOT NULL,
+    Rating TINYINT NOT NULL,
+    Comment NVARCHAR(2000) NULL,
+    CreatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_Review_CreatedAt DEFAULT (SYSUTCDATETIME()),
+    UpdatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_Review_UpdatedAt DEFAULT (SYSUTCDATETIME()),
+
+    CONSTRAINT PK_Review PRIMARY KEY (ReviewID),
+
+    CONSTRAINT FK_Review_Assignment FOREIGN KEY (AssignmentID)
+        REFERENCES dbo.Assignment (AssignmentID),
+
+    CONSTRAINT FK_Review_Reviewer FOREIGN KEY (ReviewerUserID)
+        REFERENCES dbo.UserAccount (UserID),
+
+    CONSTRAINT UQ_Review_Assignment_Reviewer
+        UNIQUE (AssignmentID, ReviewerUserID),
+
+    CONSTRAINT CK_Review_Rating CHECK (
+        Rating BETWEEN 1 AND 5
+    ),
+
+    CONSTRAINT CK_Review_UpdatedAt CHECK (
+        UpdatedAt >= CreatedAt
+    )
+);
+GO
+
+-- Dispute table
+
+CREATE TABLE dbo.Dispute (
+    DisputeID INT IDENTITY(1,1) NOT NULL,
+    AssignmentID INT NOT NULL,
+    RaisedByUserID INT NOT NULL,
+    HandledByUserID INT NULL,
+    Subject NVARCHAR(200) NOT NULL,
+    Description NVARCHAR(MAX) NOT NULL,
+    Status VARCHAR(20) NOT NULL
+        CONSTRAINT DF_Dispute_Status DEFAULT ('Open'),
+    ResolutionNotes NVARCHAR(MAX) NULL,
+    CreatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_Dispute_CreatedAt DEFAULT (SYSUTCDATETIME()),
+    UpdatedAt DATETIME2(0) NOT NULL
+        CONSTRAINT DF_Dispute_UpdatedAt DEFAULT (SYSUTCDATETIME()),
+    ResolvedAt DATETIME2(0) NULL,
+
+    CONSTRAINT PK_Dispute PRIMARY KEY (DisputeID),
+
+    CONSTRAINT FK_Dispute_Assignment FOREIGN KEY (AssignmentID)
+        REFERENCES dbo.Assignment (AssignmentID),
+
+    CONSTRAINT FK_Dispute_RaisedBy FOREIGN KEY (RaisedByUserID)
+        REFERENCES dbo.UserAccount (UserID),
+
+    CONSTRAINT FK_Dispute_HandledBy FOREIGN KEY (HandledByUserID)
+        REFERENCES dbo.UserAccount (UserID),
+
+    CONSTRAINT CK_Dispute_Subject CHECK (
+        LEN(TRIM(Subject)) > 0
+    ),
+
+    CONSTRAINT CK_Dispute_Description CHECK (
+        LEN(TRIM(Description)) > 0
+    ),
+
+    CONSTRAINT CK_Dispute_Status CHECK (
+        Status IN ('Open', 'UnderReview', 'Resolved', 'Rejected')
+    ),
+
+    CONSTRAINT CK_Dispute_ResolutionNotes CHECK (
+        (
+            Status IN ('Resolved', 'Rejected')
+            AND ResolutionNotes IS NOT NULL
+            AND LEN(TRIM(ResolutionNotes)) > 0
+        )
+        OR
+        (
+            Status IN ('Open', 'UnderReview')
+        )
+    ),
+
+    CONSTRAINT CK_Dispute_ResolvedAt CHECK (
+        (
+            Status IN ('Resolved', 'Rejected')
+            AND ResolvedAt IS NOT NULL
+            AND ResolvedAt >= CreatedAt
+            AND ResolvedAt <= UpdatedAt
+        )
+        OR
+        (
+            Status IN ('Open', 'UnderReview')
+            AND ResolvedAt IS NULL
+        )
+    ),
+
+    CONSTRAINT CK_Dispute_UpdatedAt CHECK (
+        UpdatedAt >= CreatedAt
+    )
+);
+GO
