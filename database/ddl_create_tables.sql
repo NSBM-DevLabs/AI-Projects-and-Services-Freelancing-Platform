@@ -1,6 +1,8 @@
 -- AI Projects and Services Freelancing Platform
 -- Database creation and table definitions
 -- PUSL2019 - Information Management & Retrieval
+-- Requires SQL Server 2017 or later
+-- Tested on SQL Server 2025 Express
 
 USE master;
 GO
@@ -10,6 +12,16 @@ IF DB_ID(N'AIFreelanceDB') IS NULL
 GO
 
 USE AIFreelanceDB;
+GO
+
+-- Session settings required for filtered indexes
+SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET QUOTED_IDENTIFIER ON;
+SET NUMERIC_ROUNDABORT OFF;
 GO
 
 -- Accounts and user profiles
@@ -505,6 +517,7 @@ CREATE TABLE dbo.Proposal (
             Status IN ('Accepted', 'Rejected', 'Withdrawn')
             AND DecisionAt IS NOT NULL
             AND DecisionAt >= SubmittedAt
+            AND DecisionAt <= UpdatedAt
         )
     ),
 
@@ -860,4 +873,75 @@ CREATE TABLE dbo.Dispute (
         UpdatedAt >= CreatedAt
     )
 );
+GO
+
+-- Supporting indexes
+
+CREATE NONCLUSTERED INDEX IX_AISkill_CategoryID
+ON dbo.AISkill (CategoryID);
+GO
+
+CREATE NONCLUSTERED INDEX IX_FreelancerSkill_SkillID
+ON dbo.FreelancerSkill (SkillID);
+GO
+
+CREATE NONCLUSTERED INDEX IX_AIService_FreelancerID
+ON dbo.AIService (FreelancerID);
+GO
+
+CREATE NONCLUSTERED INDEX IX_AIService_CategoryID_Status
+ON dbo.AIService (CategoryID, Status);
+GO
+
+CREATE NONCLUSTERED INDEX IX_Project_ClientID_Status
+ON dbo.Project (ClientID, Status);
+GO
+
+CREATE NONCLUSTERED INDEX IX_Project_CategoryID_Status
+ON dbo.Project (CategoryID, Status);
+GO
+
+CREATE NONCLUSTERED INDEX IX_ProjectRequirement_ProjectID
+ON dbo.ProjectRequirement (ProjectID);
+GO
+
+CREATE NONCLUSTERED INDEX IX_ProjectSkill_SkillID
+ON dbo.ProjectSkill (SkillID);
+GO
+
+CREATE NONCLUSTERED INDEX IX_ProjectStatusHistory_ProjectID_ChangedAt
+ON dbo.ProjectStatusHistory (ProjectID, ChangedAt);
+GO
+
+CREATE NONCLUSTERED INDEX IX_Proposal_FreelancerID_Status
+ON dbo.Proposal (FreelancerID, Status);
+GO
+
+CREATE NONCLUSTERED INDEX IX_ServiceRequest_ClientID_Status
+ON dbo.ServiceRequest (ClientID, Status);
+GO
+
+CREATE NONCLUSTERED INDEX IX_ServiceRequest_ServiceID_Status
+ON dbo.ServiceRequest (ServiceID, Status);
+GO
+
+CREATE NONCLUSTERED INDEX IX_Assignment_FreelancerID_Status
+ON dbo.Assignment (FreelancerID, Status);
+GO
+
+CREATE NONCLUSTERED INDEX IX_Payment_AssignmentID_Status
+ON dbo.Payment (AssignmentID, Status)
+INCLUDE (Amount);
+GO
+
+CREATE NONCLUSTERED INDEX IX_Review_ReviewerUserID
+ON dbo.Review (ReviewerUserID);
+GO
+
+CREATE NONCLUSTERED INDEX IX_Dispute_AssignmentID
+ON dbo.Dispute (AssignmentID);
+GO
+
+CREATE NONCLUSTERED INDEX IX_Dispute_Status_HandledByUserID
+ON dbo.Dispute (Status, HandledByUserID);
 GO
