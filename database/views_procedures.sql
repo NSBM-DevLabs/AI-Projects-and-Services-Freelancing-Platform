@@ -644,4 +644,159 @@ BEGIN
 END;
 GO
 
+-- Stored Procedure 04: Update project status
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_UpdateProjectStatus
+    @ProjectID INT,
+    @ActingUserID INT,
+    @NewStatus VARCHAR(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET IMPLICIT_TRANSACTIONS OFF;
+    SET ANSI_WARNINGS ON;
+    SET ANSI_PADDING ON;
+    SET CONCAT_NULL_YIELDS_NULL ON;
+    SET ARITHABORT ON;
+    SET NUMERIC_ROUNDABORT OFF;
+
+    DECLARE @EntryTranCount INT = @@TRANCOUNT,
+        @SavepointCreated BIT = 0, @ContextChanged BIT = 0,
+        @PreviousUser SQL_VARIANT = SESSION_CONTEXT(N'UserID'),
+        @AssignmentID INT, @FreelancerUserID INT, @OwnerUserID INT,
+        @AssignmentStatus VARCHAR(20), @OldStatus VARCHAR(20),
+        @RoleName VARCHAR(30), @ProjectUpdatedAt DATETIME2(0),
+        @AssignmentUpdatedAt DATETIME2(0), @AgreedAmount DECIMAL(12,2),
+        @TotalPaid DECIMAL(12,2), @Now DATETIME2(0),
+        @RequiredRole VARCHAR(30), @RequiredUserID INT;
+
+    BEGIN TRY
+        IF @ProjectID IS NULL OR @ProjectID <= 0
+            OR @ActingUserID IS NULL OR @ActingUserID <= 0
+            THROW 51301, 'Invalid project or acting user ID.', 1;
+        IF @NewStatus IS NULL OR @NewStatus NOT IN ('InProgress','Submitted','Completed','Cancelled')
+            THROW 51302, 'Unsupported target project status.', 1;
+        SET @NewStatus = CASE @NewStatus WHEN 'InProgress' THEN 'InProgress'
+            WHEN 'Submitted' THEN 'Submitted' WHEN 'Completed' THEN 'Completed' ELSE 'Cancelled' END;
+
+        IF @EntryTranCount = 0
+            BEGIN TRANSACTION;
+        ELSE
+        BEGIN
+            SAVE TRANSACTION UpdateProjectSave;
+            SET @SavepointCreated = 1;
+        END;
+
+        -- For assigned projects, follow the payment procedure's lock order.
+        SELECT @AssignmentID = AssignmentID FROM dbo.Assignment WHERE ProjectID = @ProjectID;
+        IF @AssignmentID IS NOT NULL
+            SELECT @AssignmentStatus = a.Status, @AssignmentUpdatedAt = a.UpdatedAt,
+                @AgreedAmount = a.AgreedAmount, @FreelancerUserID = f.UserID
+            FROM dbo.Assignment AS a WITH (UPDLOCK, HOLDLOCK)
+            JOIN dbo.Freelancer AS f WITH (HOLDLOCK) ON f.FreelancerID = a.FreelancerID
+            WHERE a.AssignmentID = @AssignmentID AND a.ProjectID = @ProjectID;
+
+        SELECT @OldStatus = p.Status, @ProjectUpdatedAt = p.UpdatedAt, @OwnerUserID = c.UserID
+        FROM dbo.Project AS p WITH (UPDLOCK, HOLDLOCK)
+        JOIN dbo.Client AS c WITH (HOLDLOCK) ON c.ClientID = p.ClientID
+        WHERE p.ProjectID = @ProjectID;
+        IF @OldStatus IS NULL
+            THROW 51303, 'Project does not exist.', 1;
+        -- If acceptance won the race before we locked the project, retry safely.
+        IF (@AssignmentID IS NULL AND EXISTS (SELECT 1 FROM dbo.Assignment WITH (UPDLOCK, HOLDLOCK)
+                WHERE ProjectID = @ProjectID))
+            OR (@AssignmentID IS NOT NULL AND @AssignmentStatus IS NULL)
+            THROW 51309, 'Project assignment changed; retry the operation.', 1;
+
+        SELECT @RoleName = r.RoleName FROM dbo.UserAccount AS u WITH (HOLDLOCK)
+        JOIN dbo.Role AS r WITH (HOLDLOCK) ON r.RoleID = u.RoleID
+        WHERE u.UserID = @ActingUserID AND u.Status = 'Active';
+        IF @RoleName IS NULL
+            THROW 51304, 'Invalid or inactive acting account.', 1;
+
+        -- Determine the permitted transition and its responsible actor.
+        IF (@OldStatus = 'Assigned' AND @NewStatus = 'InProgress')
+            OR (@OldStatus = 'InProgress' AND @NewStatus = 'Submitted')
+            SELECT @RequiredRole = 'Freelancer', @RequiredUserID = @FreelancerUserID;
+        ELSE IF (@OldStatus = 'Submitted' AND @NewStatus IN ('InProgress','Completed'))
+            OR (@OldStatus IN ('Open','Assigned','InProgress','Submitted') AND @NewStatus = 'Cancelled')
+            SELECT @RequiredRole = 'Client', @RequiredUserID = @OwnerUserID;
+        ELSE
+            THROW 51305, 'Invalid project status transition.', 1;
+        IF @RequiredUserID IS NULL OR @RequiredUserID <> @ActingUserID OR @RoleName <> @RequiredRole
+            THROW 51306, 'Acting user is not authorized for this transition.', 1;
+        IF (@OldStatus = 'Open' AND @AssignmentID IS NOT NULL)
+            OR (@OldStatus <> 'Open' AND (@AssignmentID IS NULL OR @AssignmentStatus <> 'Active'))
+            THROW 51309, 'Project and assignment states are inconsistent.', 1;
+
+        SET @Now = SYSUTCDATETIME();
+        IF @Now < @ProjectUpdatedAt OR @Now < @AssignmentUpdatedAt
+            THROW 51310, 'Invalid timestamp chronology.', 1;
+        IF @NewStatus IN ('Completed','Cancelled') AND @AssignmentID IS NOT NULL
+        BEGIN
+            -- Use the existing function for early feedback; Trigger 02 also enforces these rules.
+            SET @TotalPaid = dbo.fn_CalculateTotalPaid(@AssignmentID);
+            IF @NewStatus = 'Completed' AND @TotalPaid <> @AgreedAmount
+                THROW 51307, 'Full payment is required before project completion.', 1;
+            IF @NewStatus = 'Cancelled' AND @TotalPaid <> 0
+                THROW 51308, 'Completed payments must be refunded before cancellation.', 1;
+            IF EXISTS (SELECT 1 FROM dbo.Payment WITH (UPDLOCK, HOLDLOCK)
+                WHERE AssignmentID = @AssignmentID AND Status = 'Pending' AND UpdatedAt > @Now)
+                THROW 51310, 'Invalid pending payment timestamp.', 1;
+        END;
+        IF @OldStatus = 'Open'
+        BEGIN
+            IF EXISTS (SELECT 1 FROM dbo.Proposal WITH (UPDLOCK, HOLDLOCK)
+                WHERE ProjectID = @ProjectID AND Status = 'Accepted')
+                THROW 51309, 'Open project has an accepted proposal without an assignment.', 1;
+            IF EXISTS (SELECT 1 FROM dbo.Proposal WITH (UPDLOCK, HOLDLOCK)
+                WHERE ProjectID = @ProjectID AND Status = 'Pending' AND UpdatedAt > @Now)
+                THROW 51310, 'Invalid pending proposal timestamp.', 1;
+        END;
+
+        EXEC sys.sp_set_session_context @key = N'UserID', @value = @ActingUserID;
+        SET @ContextChanged = 1;
+
+        IF @AssignmentID IS NOT NULL AND @NewStatus IN ('Completed','Cancelled')
+        BEGIN
+            -- Trigger 02 synchronizes project status and cancels pending payments on cancellation.
+            UPDATE dbo.Assignment SET Status = @NewStatus, UpdatedAt = @Now,
+                CompletedAt = CASE WHEN @NewStatus = 'Completed' THEN @Now ELSE NULL END
+            WHERE AssignmentID = @AssignmentID;
+            -- A fully paid, completed assignment cannot accept further payments.
+            IF @NewStatus = 'Completed'
+                UPDATE dbo.Payment SET Status = 'Cancelled', UpdatedAt = @Now
+                WHERE AssignmentID = @AssignmentID AND Status = 'Pending';
+        END
+        ELSE
+        BEGIN
+            IF @OldStatus = 'Open'
+                UPDATE dbo.Proposal SET Status = 'Rejected', DecisionAt = @Now, UpdatedAt = @Now
+                WHERE ProjectID = @ProjectID AND Status = 'Pending';
+            UPDATE dbo.Project SET Status = @NewStatus, UpdatedAt = @Now WHERE ProjectID = @ProjectID;
+        END;
+
+        SELECT @AssignmentStatus = Status FROM dbo.Assignment WHERE AssignmentID = @AssignmentID;
+        EXEC sys.sp_set_session_context @key = N'UserID', @value = @PreviousUser;
+        SET @ContextChanged = 0;
+        IF @EntryTranCount = 0 COMMIT TRANSACTION;
+        SELECT @ProjectID AS ProjectID, @OldStatus AS PreviousStatus, @NewStatus AS ProjectStatus,
+            @AssignmentID AS AssignmentID, @AssignmentStatus AS AssignmentStatus, @Now AS ActionAt;
+    END TRY
+    BEGIN CATCH
+        IF @EntryTranCount = 0 AND XACT_STATE() <> 0
+            ROLLBACK TRANSACTION;
+        ELSE IF @SavepointCreated = 1 AND XACT_STATE() = 1
+            ROLLBACK TRANSACTION UpdateProjectSave;
+        -- A doomed caller transaction must be rolled back by the caller.
+        IF @ContextChanged = 1
+            EXEC sys.sp_set_session_context @key = N'UserID', @value = @PreviousUser;
+        THROW;
+    END CATCH;
+END;
+GO
 
