@@ -522,3 +522,89 @@ BEGIN
         THROW 50021, 'Total completed payments cannot exceed the agreed assignment amount.', 1;
 END;
 GO
+
+
+-- Function 01: Calculate total paid
+
+CREATE OR ALTER FUNCTION dbo.fn_CalculateTotalPaid
+(
+    @AssignmentID INT
+)
+RETURNS DECIMAL(12, 2)
+AS
+BEGIN
+    -- Return NULL if the assignment does not exist.
+    IF NOT EXISTS (
+        SELECT 1
+        FROM dbo.Assignment
+        WHERE AssignmentID = @AssignmentID
+    )
+        RETURN NULL;
+
+    DECLARE @TotalPaid DECIMAL(12, 2);
+
+    -- Calculate the total of completed payments.
+    SELECT @TotalPaid = COALESCE(SUM(Amount), 0.00)
+    FROM dbo.Payment
+    WHERE AssignmentID = @AssignmentID
+        AND Status = 'Completed';
+
+    RETURN @TotalPaid;
+END;
+GO
+
+-- Function 02: Calculate outstanding balance
+
+CREATE OR ALTER FUNCTION dbo.fn_CalculateOutstandingBalance
+(
+    @AssignmentID INT
+)
+RETURNS DECIMAL(12, 2)
+AS
+BEGIN
+    DECLARE @AgreedAmount DECIMAL(12, 2);
+    DECLARE @Status VARCHAR(20);
+
+    -- Retrieve the contract amount and assignment status.
+    SELECT @AgreedAmount = AgreedAmount, @Status = Status
+    FROM dbo.Assignment
+    WHERE AssignmentID = @AssignmentID;
+
+    -- Return NULL if the assignment does not exist.
+    IF @AgreedAmount IS NULL
+        RETURN NULL;
+
+    -- Closed assignments have no outstanding payment obligation.
+    IF @Status IN ('Completed', 'Cancelled')
+        RETURN 0.00;
+
+    -- Reuse Function 01 to exclude unsuccessful and refunded payments.
+    RETURN @AgreedAmount - dbo.fn_CalculateTotalPaid(@AssignmentID);
+END;
+GO
+
+-- Function 03: Calculate freelancer rating
+CREATE OR ALTER FUNCTION dbo.fn_CalculateFreelancerRating
+(
+    @FreelancerID INT
+)
+RETURNS DECIMAL(3, 2)
+AS
+BEGIN
+    DECLARE @AverageRating DECIMAL(3, 2);
+
+    -- Include only client reviews of completed assignments.
+    -- Convert ratings before averaging to preserve decimal values.
+    SELECT @AverageRating = AVG(CAST(r.Rating AS DECIMAL(5, 2)))
+    FROM dbo.Assignment AS a
+    INNER JOIN dbo.Project AS p ON p.ProjectID = a.ProjectID
+    INNER JOIN dbo.Client AS c ON c.ClientID = p.ClientID
+    INNER JOIN dbo.Review AS r ON r.AssignmentID = a.AssignmentID
+        AND r.ReviewerUserID = c.UserID
+    WHERE a.FreelancerID = @FreelancerID
+        AND a.Status = 'Completed';
+
+    -- AVG returns NULL when no qualifying reviews exist.
+    RETURN @AverageRating;
+END;
+GO
