@@ -245,3 +245,146 @@ LEFT JOIN ProjectTotals AS p ON p.ClientID = c.ClientID
 LEFT JOIN ProposalTotals AS pr ON pr.ClientID = c.ClientID
 LEFT JOIN RequestTotals AS r ON r.ClientID = c.ClientID;
 GO
+
+-- Stored Procedure 01: Accept a project proposal
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_AcceptProposal
+    @ProposalID INT,
+    @ClientUserID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET ANSI_WARNINGS ON;
+    SET ANSI_PADDING ON;
+    SET CONCAT_NULL_YIELDS_NULL ON;
+    SET ARITHABORT ON;
+    SET NUMERIC_ROUNDABORT OFF;
+
+    DECLARE @EntryTranCount INT = @@TRANCOUNT,
+        @SavepointCreated BIT = 0, @ContextChanged BIT = 0,
+        @PreviousUser SQL_VARIANT = SESSION_CONTEXT(N'UserID'),
+        @ProjectID INT, @OwnerUserID INT, @FreelancerID INT,
+        @ProjectType VARCHAR(20), @ProjectStatus VARCHAR(20),
+        @ProposalStatus VARCHAR(20), @Amount DECIMAL(12,2),
+        @DeliveryDays SMALLINT, @ProjectUpdatedAt DATETIME2(0),
+        @Now DATETIME2(0), @DueAt DATETIME2(0), @AssignmentID INT;
+
+    BEGIN TRY
+        IF @ProposalID IS NULL OR @ProposalID <= 0
+            OR @ClientUserID IS NULL OR @ClientUserID <= 0
+            THROW 51001, 'Invalid input parameters.', 1;
+
+        IF @EntryTranCount = 0
+            BEGIN TRANSACTION;
+        ELSE
+        BEGIN
+            SAVE TRANSACTION AcceptProposalSave;
+            SET @SavepointCreated = 1;
+        END;
+
+        -- Locate the project, then serialize acceptance on its row.
+        SELECT @ProjectID = ProjectID
+        FROM dbo.Proposal WHERE ProposalID = @ProposalID;
+        IF @ProjectID IS NULL
+            THROW 51002, 'Proposal does not exist.', 1;
+
+        SELECT @ProjectType = p.ProjectType, @ProjectStatus = p.Status,
+            @ProjectUpdatedAt = p.UpdatedAt, @OwnerUserID = c.UserID
+        FROM dbo.Project AS p WITH (UPDLOCK, HOLDLOCK)
+        JOIN dbo.Client AS c WITH (HOLDLOCK) ON c.ClientID = p.ClientID
+        WHERE p.ProjectID = @ProjectID;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.Client AS c WITH (HOLDLOCK)
+            JOIN dbo.UserAccount AS u WITH (HOLDLOCK) ON u.UserID = c.UserID
+            JOIN dbo.Role AS r WITH (HOLDLOCK) ON r.RoleID = u.RoleID
+            WHERE u.UserID = @ClientUserID AND u.Status = 'Active'
+                AND r.RoleName = 'Client'
+        )
+            THROW 51003, 'Invalid or inactive client account.', 1;
+        IF @OwnerUserID IS NULL OR @OwnerUserID <> @ClientUserID
+            THROW 51004, 'Client does not own the project.', 1;
+        IF @ProjectType <> 'Posted'
+            THROW 51005, 'Project is not a posted project.', 1;
+        IF @ProjectStatus <> 'Open'
+            THROW 51006, 'Project is not Open.', 1;
+
+        -- Re-read the selected proposal under a transaction lock.
+        SELECT @FreelancerID = FreelancerID, @ProposalStatus = Status,
+            @Amount = ProposedAmount, @DeliveryDays = EstimatedDeliveryDays
+        FROM dbo.Proposal WITH (UPDLOCK, HOLDLOCK)
+        WHERE ProposalID = @ProposalID AND ProjectID = @ProjectID;
+        IF @FreelancerID IS NULL
+            THROW 51002, 'Proposal no longer belongs to the project.', 1;
+        IF @ProposalStatus <> 'Pending'
+            THROW 51007, 'Proposal is not Pending.', 1;
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.Freelancer AS f WITH (HOLDLOCK)
+            JOIN dbo.UserAccount AS u WITH (HOLDLOCK) ON u.UserID = f.UserID
+            JOIN dbo.Role AS r WITH (HOLDLOCK) ON r.RoleID = u.RoleID
+            WHERE f.FreelancerID = @FreelancerID AND u.Status = 'Active'
+                AND r.RoleName = 'Freelancer'
+        )
+            THROW 51008, 'Invalid or inactive freelancer account.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.Assignment WITH (UPDLOCK, HOLDLOCK)
+                   WHERE ProjectID = @ProjectID)
+            THROW 51009, 'Project already has an assignment.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.Proposal WITH (UPDLOCK, HOLDLOCK)
+                   WHERE ProjectID = @ProjectID AND Status = 'Accepted')
+            THROW 51010, 'Project already has an accepted proposal.', 1;
+
+        SET @Now = SYSUTCDATETIME();
+        IF @Now < @ProjectUpdatedAt OR EXISTS (
+            SELECT 1 FROM dbo.Proposal WITH (UPDLOCK, HOLDLOCK)
+            WHERE ProjectID = @ProjectID AND Status = 'Pending'
+                AND (SubmittedAt > @Now OR UpdatedAt > @Now)
+        )
+            THROW 51011, 'Invalid timestamp chronology.', 1;
+        SET @DueAt = DATEADD(DAY, @DeliveryDays, @Now);
+
+        EXEC sys.sp_set_session_context @key = N'UserID', @value = @ClientUserID;
+        SET @ContextChanged = 1;
+
+        -- The assignment trigger requires an accepted proposal and an Open project.
+        UPDATE dbo.Proposal
+        SET Status = 'Accepted', DecisionAt = @Now, UpdatedAt = @Now
+        WHERE ProposalID = @ProposalID;
+
+        UPDATE dbo.Proposal
+        SET Status = 'Rejected', DecisionAt = @Now, UpdatedAt = @Now
+        WHERE ProjectID = @ProjectID AND ProposalID <> @ProposalID
+            AND Status = 'Pending';
+
+        INSERT dbo.Assignment (ProjectID, FreelancerID, ProposalID, RequestID,
+            AgreedAmount, AssignedAt, DueAt, Status, UpdatedAt)
+        VALUES (@ProjectID, @FreelancerID, @ProposalID, NULL,
+            @Amount, @Now, @DueAt, 'Active', @Now);
+        SET @AssignmentID = CONVERT(INT, SCOPE_IDENTITY());
+
+        EXEC sys.sp_set_session_context @key = N'UserID', @value = @PreviousUser;
+        SET @ContextChanged = 0;
+        IF @EntryTranCount = 0
+            COMMIT TRANSACTION;
+
+        SELECT @AssignmentID AS AssignmentID, @ProjectID AS ProjectID,
+            @ProposalID AS ProposalID, @FreelancerID AS FreelancerID,
+            @Amount AS AgreedAmount, @Now AS AssignedAt, @DueAt AS DueAt;
+    END TRY
+    BEGIN CATCH
+        IF @EntryTranCount = 0 AND XACT_STATE() <> 0
+            ROLLBACK TRANSACTION;
+        ELSE IF @SavepointCreated = 1 AND XACT_STATE() = 1
+            ROLLBACK TRANSACTION AcceptProposalSave;
+
+        -- A doomed caller transaction must be rolled back by the caller.
+        IF @ContextChanged = 1
+            EXEC sys.sp_set_session_context @key = N'UserID', @value = @PreviousUser;
+        THROW;
+    END CATCH;
+END;
+GO
+
