@@ -518,4 +518,130 @@ BEGIN
 END;
 GO
 
+-- Stored Procedure 03: Record a simulated project payment
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_RecordPayment
+    @AssignmentID INT,
+    @ClientUserID INT,
+    @Amount DECIMAL(12,2),
+    @PaymentMethod VARCHAR(100),
+    @TransactionReference NVARCHAR(4000)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET IMPLICIT_TRANSACTIONS OFF;
+    SET ANSI_WARNINGS ON;
+    SET ANSI_PADDING ON;
+    SET CONCAT_NULL_YIELDS_NULL ON;
+    SET ARITHABORT ON;
+    SET NUMERIC_ROUNDABORT OFF;
+
+    DECLARE @EntryTranCount INT = @@TRANCOUNT, @SavepointCreated BIT = 0,
+        @ProjectID INT, @AssignmentStatus VARCHAR(20), @AssignedAt DATETIME2(0),
+        @Reference NVARCHAR(100), @PaymentID INT, @ExistingAssignmentID INT,
+        @ExistingAmount DECIMAL(12,2), @ExistingMethod VARCHAR(30),
+        @Status VARCHAR(20), @Balance DECIMAL(12,2), @PaidAt DATETIME2(0),
+        @Now DATETIME2(0), @IsReplay BIT = 0;
+
+    BEGIN TRY
+        IF @AssignmentID IS NULL OR @AssignmentID <= 0
+            OR @ClientUserID IS NULL OR @ClientUserID <= 0
+            OR @Amount IS NULL OR @Amount <= 0
+            THROW 51201, 'Invalid assignment, client or payment amount.', 1;
+        IF @PaymentMethod IS NULL OR @PaymentMethod NOT IN ('Card','BankTransfer','DigitalWallet')
+            THROW 51202, 'Invalid payment method.', 1;
+        IF @TransactionReference IS NULL OR LEN(TRIM(@TransactionReference)) = 0
+            OR DATALENGTH(TRIM(@TransactionReference)) > 200
+            THROW 51203, 'Invalid transaction reference.', 1;
+        SET @Reference = TRIM(@TransactionReference);
+        SET @PaymentMethod = CASE @PaymentMethod WHEN 'Card' THEN 'Card'
+            WHEN 'BankTransfer' THEN 'BankTransfer' ELSE 'DigitalWallet' END;
+
+        IF @EntryTranCount = 0
+            BEGIN TRANSACTION;
+        ELSE
+        BEGIN
+            SAVE TRANSACTION RecordPaymentSave;
+            SET @SavepointCreated = 1;
+        END;
+
+        -- Serialize payment operations on the assignment before reading payments.
+        SELECT @ProjectID = ProjectID, @AssignmentStatus = Status, @AssignedAt = AssignedAt
+        FROM dbo.Assignment WITH (UPDLOCK, HOLDLOCK)
+        WHERE AssignmentID = @AssignmentID;
+        IF @ProjectID IS NULL
+            THROW 51204, 'Assignment does not exist.', 1;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.Client AS c WITH (HOLDLOCK)
+            JOIN dbo.UserAccount AS u WITH (HOLDLOCK) ON u.UserID = c.UserID
+            JOIN dbo.Role AS r WITH (HOLDLOCK) ON r.RoleID = u.RoleID
+            WHERE c.UserID = @ClientUserID AND u.Status = 'Active' AND r.RoleName = 'Client'
+        )
+            THROW 51205, 'Invalid or inactive client account.', 1;
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.Project AS p WITH (HOLDLOCK)
+            JOIN dbo.Client AS c WITH (HOLDLOCK) ON c.ClientID = p.ClientID
+            WHERE p.ProjectID = @ProjectID AND c.UserID = @ClientUserID
+        )
+            THROW 51206, 'Client does not own the project.', 1;
+
+        -- Lock the reference lookup to protect retries and cross-assignment collisions.
+        SELECT @PaymentID = PaymentID, @ExistingAssignmentID = AssignmentID,
+            @ExistingAmount = Amount, @ExistingMethod = PaymentMethod,
+            @Status = Status, @PaidAt = PaidAt, @Reference = TransactionReference
+        FROM dbo.Payment WITH (UPDLOCK, HOLDLOCK)
+        WHERE TransactionReference = @Reference;
+        IF @PaymentID IS NOT NULL
+        BEGIN
+            IF @ExistingAssignmentID <> @AssignmentID OR @ExistingAmount <> @Amount
+                OR @ExistingMethod <> @PaymentMethod
+                THROW 51207, 'Transaction reference already used with different payment details.', 1;
+            SET @IsReplay = 1;
+        END
+        ELSE
+        BEGIN
+            IF @AssignmentStatus <> 'Active'
+                THROW 51208, 'New payments require an active assignment.', 1;
+            SET @Balance = dbo.fn_CalculateOutstandingBalance(@AssignmentID);
+            IF @Balance IS NULL OR @Amount > @Balance
+                THROW 51209, 'Payment exceeds the outstanding balance.', 1;
+            SET @Now = SYSUTCDATETIME();
+            IF @Now < @AssignedAt
+                THROW 51210, 'Payment timestamp precedes assignment creation.', 1;
+
+            INSERT dbo.Payment (AssignmentID, TransactionReference, Amount, PaymentMethod,
+                Status, CreatedAt, PaidAt, UpdatedAt)
+            VALUES (@AssignmentID, @Reference, @Amount, @PaymentMethod,
+                'Completed', @Now, @Now, @Now);
+            SET @PaymentID = CONVERT(INT, SCOPE_IDENTITY());
+            SET @Status = 'Completed';
+            SET @PaidAt = @Now;
+        END;
+
+        SET @Balance = dbo.fn_CalculateOutstandingBalance(@AssignmentID);
+        -- No project change is made, so the caller's session context is untouched.
+        IF @EntryTranCount = 0
+            COMMIT TRANSACTION;
+
+        SELECT @PaymentID AS PaymentID, @AssignmentID AS AssignmentID,
+            @Reference AS TransactionReference, @Amount AS Amount,
+            @Status AS PaymentStatus, @PaidAt AS PaidAt,
+            @Balance AS OutstandingBalance, @IsReplay AS IsReplay;
+    END TRY
+    BEGIN CATCH
+        IF @EntryTranCount = 0 AND XACT_STATE() <> 0
+            ROLLBACK TRANSACTION;
+        ELSE IF @SavepointCreated = 1 AND XACT_STATE() = 1
+            ROLLBACK TRANSACTION RecordPaymentSave;
+        -- An uncommittable caller transaction requires a full caller rollback.
+        THROW;
+    END CATCH;
+END;
+GO
+
 
