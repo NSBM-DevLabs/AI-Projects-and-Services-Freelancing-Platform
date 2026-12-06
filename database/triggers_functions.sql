@@ -1,12 +1,15 @@
 -- AI Projects and Services Freelancing Platform
--- Database triggers and user-defined functions
 -- PUSL2019 - Information Management & Retrieval
+-- Database triggers and user-defined functions
 
 USE AIFreelanceDB;
 GO
 
--- Trigger 01: Record project status history
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
+-- Trigger 01: Record project status history
 CREATE OR ALTER TRIGGER dbo.TR_Project_StatusHistory
 ON dbo.Project
 AFTER INSERT, UPDATE
@@ -70,9 +73,7 @@ BEGIN
 END;
 GO
 
-
 -- Trigger 02: Validate assignments and synchronize project status
-
 CREATE OR ALTER TRIGGER dbo.TR_Assignment_UpdateProjectStatus
 ON dbo.Assignment
 AFTER INSERT, UPDATE
@@ -344,7 +345,6 @@ END;
 GO
 
 -- Trigger 03: Validate payments and prevent overpayment
-
 CREATE OR ALTER TRIGGER dbo.TR_Payment_ValidateAmount
 ON dbo.Payment
 AFTER INSERT, UPDATE, DELETE
@@ -494,6 +494,19 @@ BEGIN
     )
         THROW 50019, 'Payment completion requires an active assignment.', 1;
 
+    -- Refunds are permitted only while the assignment is active.
+    IF EXISTS (
+        SELECT 1
+        FROM inserted AS i
+        JOIN deleted AS d
+            ON d.PaymentID = i.PaymentID
+        JOIN @LockedAssignments AS a
+            ON a.AssignmentID = i.AssignmentID
+        WHERE d.Status = 'Completed' AND i.Status = 'Refunded'
+            AND a.AssignmentStatus <> 'Active'
+    )
+        THROW 50022, 'Refunds require an active assignment.', 1;
+
     -- Prevent pending or completed payments on cancelled assignments
     IF EXISTS (
         SELECT 1
@@ -523,9 +536,7 @@ BEGIN
 END;
 GO
 
-
 -- Function 01: Calculate total paid
-
 CREATE OR ALTER FUNCTION dbo.fn_CalculateTotalPaid
 (
     @AssignmentID INT
@@ -554,7 +565,6 @@ END;
 GO
 
 -- Function 02: Calculate outstanding balance
-
 CREATE OR ALTER FUNCTION dbo.fn_CalculateOutstandingBalance
 (
     @AssignmentID INT
@@ -566,7 +576,9 @@ BEGIN
     DECLARE @Status VARCHAR(20);
 
     -- Retrieve the contract amount and assignment status.
-    SELECT @AgreedAmount = AgreedAmount, @Status = Status
+    SELECT
+        @AgreedAmount = AgreedAmount,
+        @Status = Status
     FROM dbo.Assignment
     WHERE AssignmentID = @AssignmentID;
 
@@ -597,9 +609,12 @@ BEGIN
     -- Convert ratings before averaging to preserve decimal values.
     SELECT @AverageRating = AVG(CAST(r.Rating AS DECIMAL(5, 2)))
     FROM dbo.Assignment AS a
-    INNER JOIN dbo.Project AS p ON p.ProjectID = a.ProjectID
-    INNER JOIN dbo.Client AS c ON c.ClientID = p.ClientID
-    INNER JOIN dbo.Review AS r ON r.AssignmentID = a.AssignmentID
+    INNER JOIN dbo.Project AS p
+        ON p.ProjectID = a.ProjectID
+    INNER JOIN dbo.Client AS c
+        ON c.ClientID = p.ClientID
+    INNER JOIN dbo.Review AS r
+        ON r.AssignmentID = a.AssignmentID
         AND r.ReviewerUserID = c.UserID
     WHERE a.FreelancerID = @FreelancerID
         AND a.Status = 'Completed';

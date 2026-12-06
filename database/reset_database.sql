@@ -1,20 +1,21 @@
 -- AI Projects and Services Freelancing Platform
--- Reset the temporary test database only
 -- PUSL2019 - Information Management & Retrieval
+-- Reset the disposable test database
 
 USE master;
 GO
 
+-- Never use this script to reset AIFreelanceDB.
 DECLARE @ConfirmReset BIT = 0;
 
--- Require explicit confirmation
+-- Leave confirmation off unless intentionally discarding the test database.
 IF ISNULL(@ConfirmReset, 0) <> 1
 BEGIN
     PRINT 'Reset cancelled. Set @ConfirmReset to 1 to continue.';
     RETURN;
 END;
 
--- Remove the temporary database if it exists
+-- Disconnect test sessions before removing the database.
 IF DB_ID(N'AIFreelanceDB_Test') IS NOT NULL
 BEGIN
     ALTER DATABASE AIFreelanceDB_Test

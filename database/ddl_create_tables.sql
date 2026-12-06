@@ -1,8 +1,9 @@
 -- AI Projects and Services Freelancing Platform
--- Database creation and table definitions
 -- PUSL2019 - Information Management & Retrieval
+-- Database creation and table definitions
 -- Requires SQL Server 2017 or later
--- Tested on SQL Server 2025 Express
+-- Target: SQL Server 2025 Express
+-- Run on a fresh database only; existing tables are not replaced.
 
 USE master;
 GO
@@ -24,17 +25,17 @@ SET QUOTED_IDENTIFIER ON;
 SET NUMERIC_ROUNDABORT OFF;
 GO
 
--- Accounts and user profiles
+-- 1. Accounts and user profiles
 
 -- Role table
-
 CREATE TABLE dbo.Role (
-    RoleID INT IDENTITY(1,1) NOT NULL,
+    RoleID INT IDENTITY(1, 1) NOT NULL,
     RoleName VARCHAR(30) NOT NULL,
     Description NVARCHAR(250) NULL,
 
     CONSTRAINT PK_Role PRIMARY KEY (RoleID),
     CONSTRAINT UQ_Role_RoleName UNIQUE (RoleName),
+
     CONSTRAINT CK_Role_RoleName CHECK (
         RoleName IN ('Freelancer', 'Client', 'Administrator', 'Manager')
     )
@@ -42,9 +43,8 @@ CREATE TABLE dbo.Role (
 GO
 
 -- User account table
-
 CREATE TABLE dbo.UserAccount (
-    UserID INT IDENTITY(1,1) NOT NULL,
+    UserID INT IDENTITY(1, 1) NOT NULL,
     RoleID INT NOT NULL,
     FirstName NVARCHAR(50) NOT NULL,
     LastName NVARCHAR(50) NOT NULL,
@@ -91,9 +91,8 @@ CREATE TABLE dbo.UserAccount (
 GO
 
 -- Freelancer profile table
-
 CREATE TABLE dbo.Freelancer (
-    FreelancerID INT IDENTITY(1,1) NOT NULL,
+    FreelancerID INT IDENTITY(1, 1) NOT NULL,
     UserID INT NOT NULL,
     ProfessionalTitle NVARCHAR(150) NULL,
     Biography NVARCHAR(MAX) NULL,
@@ -122,9 +121,8 @@ CREATE TABLE dbo.Freelancer (
 GO
 
 -- Client profile table
-
 CREATE TABLE dbo.Client (
-    ClientID INT IDENTITY(1,1) NOT NULL,
+    ClientID INT IDENTITY(1, 1) NOT NULL,
     UserID INT NOT NULL,
     ClientType VARCHAR(20) NOT NULL
         CONSTRAINT DF_Client_ClientType DEFAULT ('Individual'),
@@ -158,12 +156,11 @@ CREATE TABLE dbo.Client (
 );
 GO
 
--- AI catalogue
+-- 2. AI catalogue
 
 -- AI category table
-
 CREATE TABLE dbo.AICategory (
-    CategoryID INT IDENTITY(1,1) NOT NULL,
+    CategoryID INT IDENTITY(1, 1) NOT NULL,
     CategoryName NVARCHAR(100) NOT NULL,
     Description NVARCHAR(500) NULL,
     IsActive BIT NOT NULL
@@ -186,9 +183,8 @@ CREATE TABLE dbo.AICategory (
 GO
 
 -- AI skill table
-
 CREATE TABLE dbo.AISkill (
-    SkillID INT IDENTITY(1,1) NOT NULL,
+    SkillID INT IDENTITY(1, 1) NOT NULL,
     CategoryID INT NOT NULL,
     SkillName NVARCHAR(100) NOT NULL,
     Description NVARCHAR(500) NULL,
@@ -209,29 +205,20 @@ CREATE TABLE dbo.AISkill (
 GO
 
 -- Freelancer skill table
-
 CREATE TABLE dbo.FreelancerSkill (
     FreelancerID INT NOT NULL,
     SkillID INT NOT NULL,
     ProficiencyLevel VARCHAR(20) NOT NULL
-        CONSTRAINT DF_FreelancerSkill_ProficiencyLevel
-        DEFAULT ('Beginner'),
+        CONSTRAINT DF_FreelancerSkill_ProficiencyLevel DEFAULT ('Beginner'),
     YearsOfExperience SMALLINT NOT NULL
-        CONSTRAINT DF_FreelancerSkill_YearsOfExperience
-        DEFAULT (0),
+        CONSTRAINT DF_FreelancerSkill_YearsOfExperience DEFAULT (0),
     AddedAt DATETIME2(0) NOT NULL
-        CONSTRAINT DF_FreelancerSkill_AddedAt
-        DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT DF_FreelancerSkill_AddedAt DEFAULT (SYSUTCDATETIME()),
 
-    CONSTRAINT PK_FreelancerSkill
-        PRIMARY KEY (FreelancerID, SkillID),
-
-    CONSTRAINT FK_FreelancerSkill_Freelancer
-        FOREIGN KEY (FreelancerID)
+    CONSTRAINT PK_FreelancerSkill PRIMARY KEY (FreelancerID, SkillID),
+    CONSTRAINT FK_FreelancerSkill_Freelancer FOREIGN KEY (FreelancerID)
         REFERENCES dbo.Freelancer (FreelancerID),
-
-    CONSTRAINT FK_FreelancerSkill_AISkill
-        FOREIGN KEY (SkillID)
+    CONSTRAINT FK_FreelancerSkill_AISkill FOREIGN KEY (SkillID)
         REFERENCES dbo.AISkill (SkillID),
 
     CONSTRAINT CK_FreelancerSkill_ProficiencyLevel CHECK (
@@ -239,7 +226,6 @@ CREATE TABLE dbo.FreelancerSkill (
             'Beginner', 'Intermediate', 'Advanced', 'Expert'
         )
     ),
-
     CONSTRAINT CK_FreelancerSkill_YearsOfExperience CHECK (
         YearsOfExperience BETWEEN 0 AND 80
     )
@@ -247,14 +233,13 @@ CREATE TABLE dbo.FreelancerSkill (
 GO
 
 -- AI service table
-
 CREATE TABLE dbo.AIService (
-    ServiceID INT IDENTITY(1,1) NOT NULL,
+    ServiceID INT IDENTITY(1, 1) NOT NULL,
     FreelancerID INT NOT NULL,
     CategoryID INT NOT NULL,
     Title NVARCHAR(200) NOT NULL,
     Description NVARCHAR(MAX) NOT NULL,
-    Price DECIMAL(12,2) NOT NULL,
+    Price DECIMAL(12, 2) NOT NULL,
     DeliveryDays SMALLINT NOT NULL,
     ImageURL NVARCHAR(500) NULL,
     Status VARCHAR(20) NOT NULL
@@ -265,10 +250,8 @@ CREATE TABLE dbo.AIService (
         CONSTRAINT DF_AIService_UpdatedAt DEFAULT (SYSUTCDATETIME()),
 
     CONSTRAINT PK_AIService PRIMARY KEY (ServiceID),
-
     CONSTRAINT FK_AIService_Freelancer FOREIGN KEY (FreelancerID)
         REFERENCES dbo.Freelancer (FreelancerID),
-
     CONSTRAINT FK_AIService_AICategory FOREIGN KEY (CategoryID)
         REFERENCES dbo.AICategory (CategoryID),
 
@@ -293,19 +276,18 @@ CREATE TABLE dbo.AIService (
 );
 GO
 
--- Projects and proposals
+-- 3. Projects and proposals
 
 -- Project table
-
 CREATE TABLE dbo.Project (
-    ProjectID INT IDENTITY(1,1) NOT NULL,
+    ProjectID INT IDENTITY(1, 1) NOT NULL,
     ClientID INT NOT NULL,
     CategoryID INT NOT NULL,
     Title NVARCHAR(200) NOT NULL,
     Description NVARCHAR(MAX) NOT NULL,
     ProjectType VARCHAR(20) NOT NULL
         CONSTRAINT DF_Project_ProjectType DEFAULT ('Posted'),
-    Budget DECIMAL(12,2) NOT NULL,
+    Budget DECIMAL(12, 2) NOT NULL,
     Deadline DATETIME2(0) NOT NULL,
     Status VARCHAR(20) NOT NULL
         CONSTRAINT DF_Project_Status DEFAULT ('Open'),
@@ -315,10 +297,8 @@ CREATE TABLE dbo.Project (
         CONSTRAINT DF_Project_UpdatedAt DEFAULT (SYSUTCDATETIME()),
 
     CONSTRAINT PK_Project PRIMARY KEY (ProjectID),
-
     CONSTRAINT FK_Project_Client FOREIGN KEY (ClientID)
         REFERENCES dbo.Client (ClientID),
-
     CONSTRAINT FK_Project_AICategory FOREIGN KEY (CategoryID)
         REFERENCES dbo.AICategory (CategoryID),
 
@@ -350,9 +330,8 @@ CREATE TABLE dbo.Project (
 GO
 
 -- Project requirement table
-
 CREATE TABLE dbo.ProjectRequirement (
-    RequirementID INT IDENTITY(1,1) NOT NULL,
+    RequirementID INT IDENTITY(1, 1) NOT NULL,
     ProjectID INT NOT NULL,
     RequirementTitle NVARCHAR(200) NOT NULL,
     Description NVARCHAR(MAX) NOT NULL,
@@ -364,7 +343,6 @@ CREATE TABLE dbo.ProjectRequirement (
         CONSTRAINT DF_ProjectRequirement_UpdatedAt DEFAULT (SYSUTCDATETIME()),
 
     CONSTRAINT PK_ProjectRequirement PRIMARY KEY (RequirementID),
-
     CONSTRAINT FK_ProjectRequirement_Project FOREIGN KEY (ProjectID)
         REFERENCES dbo.Project (ProjectID),
 
@@ -381,26 +359,18 @@ CREATE TABLE dbo.ProjectRequirement (
 GO
 
 -- Project skill table
-
 CREATE TABLE dbo.ProjectSkill (
     ProjectID INT NOT NULL,
     SkillID INT NOT NULL,
     MinimumProficiency VARCHAR(20) NOT NULL
-        CONSTRAINT DF_ProjectSkill_MinimumProficiency
-        DEFAULT ('Beginner'),
+        CONSTRAINT DF_ProjectSkill_MinimumProficiency DEFAULT ('Beginner'),
     IsMandatory BIT NOT NULL
-        CONSTRAINT DF_ProjectSkill_IsMandatory
-        DEFAULT (1),
+        CONSTRAINT DF_ProjectSkill_IsMandatory DEFAULT (1),
 
-    CONSTRAINT PK_ProjectSkill
-        PRIMARY KEY (ProjectID, SkillID),
-
-    CONSTRAINT FK_ProjectSkill_Project
-        FOREIGN KEY (ProjectID)
+    CONSTRAINT PK_ProjectSkill PRIMARY KEY (ProjectID, SkillID),
+    CONSTRAINT FK_ProjectSkill_Project FOREIGN KEY (ProjectID)
         REFERENCES dbo.Project (ProjectID),
-
-    CONSTRAINT FK_ProjectSkill_AISkill
-        FOREIGN KEY (SkillID)
+    CONSTRAINT FK_ProjectSkill_AISkill FOREIGN KEY (SkillID)
         REFERENCES dbo.AISkill (SkillID),
 
     CONSTRAINT CK_ProjectSkill_MinimumProficiency CHECK (
@@ -413,26 +383,19 @@ CREATE TABLE dbo.ProjectSkill (
 GO
 
 -- Project status history table
-
 CREATE TABLE dbo.ProjectStatusHistory (
-    HistoryID BIGINT IDENTITY(1,1) NOT NULL,
+    HistoryID BIGINT IDENTITY(1, 1) NOT NULL,
     ProjectID INT NOT NULL,
     PreviousStatus VARCHAR(20) NULL,
     NewStatus VARCHAR(20) NOT NULL,
     ChangedByUserID INT NULL,
     ChangedAt DATETIME2(0) NOT NULL
-        CONSTRAINT DF_ProjectStatusHistory_ChangedAt
-        DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT DF_ProjectStatusHistory_ChangedAt DEFAULT SYSUTCDATETIME(),
 
-    CONSTRAINT PK_ProjectStatusHistory
-        PRIMARY KEY (HistoryID),
-
-    CONSTRAINT FK_ProjectStatusHistory_Project
-        FOREIGN KEY (ProjectID)
+    CONSTRAINT PK_ProjectStatusHistory PRIMARY KEY (HistoryID),
+    CONSTRAINT FK_ProjectStatusHistory_Project FOREIGN KEY (ProjectID)
         REFERENCES dbo.Project (ProjectID),
-
-    CONSTRAINT FK_ProjectStatusHistory_UserAccount
-        FOREIGN KEY (ChangedByUserID)
+    CONSTRAINT FK_ProjectStatusHistory_UserAccount FOREIGN KEY (ChangedByUserID)
         REFERENCES dbo.UserAccount (UserID),
 
     CONSTRAINT CK_ProjectStatusHistory_PreviousStatus CHECK (
@@ -442,14 +405,12 @@ CREATE TABLE dbo.ProjectStatusHistory (
             'Submitted', 'Completed', 'Cancelled'
         )
     ),
-
     CONSTRAINT CK_ProjectStatusHistory_NewStatus CHECK (
         NewStatus IN (
             'Open', 'Assigned', 'InProgress',
             'Submitted', 'Completed', 'Cancelled'
         )
     ),
-
     CONSTRAINT CK_ProjectStatusHistory_StatusChange CHECK (
         PreviousStatus IS NULL
         OR PreviousStatus <> NewStatus
@@ -458,13 +419,12 @@ CREATE TABLE dbo.ProjectStatusHistory (
 GO
 
 -- Proposal table
-
 CREATE TABLE dbo.Proposal (
-    ProposalID INT IDENTITY(1,1) NOT NULL,
+    ProposalID INT IDENTITY(1, 1) NOT NULL,
     ProjectID INT NOT NULL,
     FreelancerID INT NOT NULL,
     CoverLetter NVARCHAR(MAX) NOT NULL,
-    ProposedAmount DECIMAL(12,2) NOT NULL,
+    ProposedAmount DECIMAL(12, 2) NOT NULL,
     EstimatedDeliveryDays SMALLINT NOT NULL,
     Status VARCHAR(20) NOT NULL
         CONSTRAINT DF_Proposal_Status DEFAULT 'Pending',
@@ -474,42 +434,29 @@ CREATE TABLE dbo.Proposal (
         CONSTRAINT DF_Proposal_UpdatedAt DEFAULT SYSUTCDATETIME(),
     DecisionAt DATETIME2(0) NULL,
 
-    CONSTRAINT PK_Proposal
-        PRIMARY KEY (ProposalID),
-
-    CONSTRAINT FK_Proposal_Project
-        FOREIGN KEY (ProjectID)
+    CONSTRAINT PK_Proposal PRIMARY KEY (ProposalID),
+    CONSTRAINT FK_Proposal_Project FOREIGN KEY (ProjectID)
         REFERENCES dbo.Project (ProjectID),
-
-    CONSTRAINT FK_Proposal_Freelancer
-        FOREIGN KEY (FreelancerID)
+    CONSTRAINT FK_Proposal_Freelancer FOREIGN KEY (FreelancerID)
         REFERENCES dbo.Freelancer (FreelancerID),
-
-    CONSTRAINT UQ_Proposal_Project_Freelancer
-        UNIQUE (ProjectID, FreelancerID),
-
-    CONSTRAINT UQ_Proposal_AssignmentReference
-        UNIQUE (ProposalID, ProjectID, FreelancerID),
+    CONSTRAINT UQ_Proposal_Project_Freelancer UNIQUE (ProjectID, FreelancerID),
+    CONSTRAINT UQ_Proposal_AssignmentReference UNIQUE (ProposalID, ProjectID, FreelancerID),
 
     CONSTRAINT CK_Proposal_CoverLetter CHECK (
         LEN(TRIM(CoverLetter)) > 0
     ),
-
     CONSTRAINT CK_Proposal_ProposedAmount CHECK (
         ProposedAmount > 0
     ),
-
     CONSTRAINT CK_Proposal_EstimatedDeliveryDays CHECK (
         EstimatedDeliveryDays > 0
     ),
-
     CONSTRAINT CK_Proposal_Status CHECK (
         Status IN (
             'Pending', 'Accepted',
             'Rejected', 'Withdrawn'
         )
     ),
-
     CONSTRAINT CK_Proposal_DecisionAt CHECK (
         (Status = 'Pending' AND DecisionAt IS NULL)
         OR
@@ -520,7 +467,6 @@ CREATE TABLE dbo.Proposal (
             AND DecisionAt <= UpdatedAt
         )
     ),
-
     CONSTRAINT CK_Proposal_UpdatedAt CHECK (
         UpdatedAt >= SubmittedAt
     )
@@ -528,20 +474,18 @@ CREATE TABLE dbo.Proposal (
 GO
 
 -- Allow only one accepted proposal per project
-
 CREATE UNIQUE INDEX IX_Proposal_OneAcceptedPerProject
 ON dbo.Proposal (ProjectID)
 WHERE Status = 'Accepted';
 GO
 
 -- Service request table
-
 CREATE TABLE dbo.ServiceRequest (
-    RequestID INT IDENTITY(1,1) NOT NULL,
+    RequestID INT IDENTITY(1, 1) NOT NULL,
     ClientID INT NOT NULL,
     ServiceID INT NOT NULL,
     Requirements NVARCHAR(MAX) NOT NULL,
-    RequestedAmount DECIMAL(12,2) NOT NULL,
+    RequestedAmount DECIMAL(12, 2) NOT NULL,
     RequestedDeliveryDays SMALLINT NOT NULL,
     Status VARCHAR(20) NOT NULL
         CONSTRAINT DF_ServiceRequest_Status DEFAULT 'Pending',
@@ -551,35 +495,26 @@ CREATE TABLE dbo.ServiceRequest (
         CONSTRAINT DF_ServiceRequest_UpdatedAt DEFAULT SYSUTCDATETIME(),
     DecisionAt DATETIME2(0) NULL,
 
-    CONSTRAINT PK_ServiceRequest
-        PRIMARY KEY (RequestID),
-
-    CONSTRAINT FK_ServiceRequest_Client
-        FOREIGN KEY (ClientID)
+    CONSTRAINT PK_ServiceRequest PRIMARY KEY (RequestID),
+    CONSTRAINT FK_ServiceRequest_Client FOREIGN KEY (ClientID)
         REFERENCES dbo.Client (ClientID),
-
-    CONSTRAINT FK_ServiceRequest_AIService
-        FOREIGN KEY (ServiceID)
+    CONSTRAINT FK_ServiceRequest_AIService FOREIGN KEY (ServiceID)
         REFERENCES dbo.AIService (ServiceID),
 
     CONSTRAINT CK_ServiceRequest_Requirements CHECK (
         LEN(TRIM(Requirements)) > 0
     ),
-
     CONSTRAINT CK_ServiceRequest_RequestedAmount CHECK (
         RequestedAmount > 0
     ),
-
     CONSTRAINT CK_ServiceRequest_RequestedDeliveryDays CHECK (
         RequestedDeliveryDays > 0
     ),
-
     CONSTRAINT CK_ServiceRequest_Status CHECK (
         Status IN (
             'Pending', 'Accepted', 'Rejected', 'Cancelled'
         )
     ),
-
     CONSTRAINT CK_ServiceRequest_DecisionAt CHECK (
         (Status = 'Pending' AND DecisionAt IS NULL)
         OR
@@ -590,24 +525,22 @@ CREATE TABLE dbo.ServiceRequest (
             AND DecisionAt <= UpdatedAt
         )
     ),
-
     CONSTRAINT CK_ServiceRequest_UpdatedAt CHECK (
         UpdatedAt >= RequestedAt
     )
 );
 GO
 
--- Assignments, payments, reviews and disputes
+-- 4. Assignments, payments, reviews and disputes
 
 -- Assignment table
-
 CREATE TABLE dbo.Assignment (
-    AssignmentID INT IDENTITY(1,1) NOT NULL,
+    AssignmentID INT IDENTITY(1, 1) NOT NULL,
     ProjectID INT NOT NULL,
     FreelancerID INT NOT NULL,
     ProposalID INT NULL,
     RequestID INT NULL,
-    AgreedAmount DECIMAL(12,2) NOT NULL,
+    AgreedAmount DECIMAL(12, 2) NOT NULL,
     AssignedAt DATETIME2(0) NOT NULL
         CONSTRAINT DF_Assignment_AssignedAt DEFAULT (SYSUTCDATETIME()),
     DueAt DATETIME2(0) NOT NULL,
@@ -618,21 +551,15 @@ CREATE TABLE dbo.Assignment (
         CONSTRAINT DF_Assignment_UpdatedAt DEFAULT (SYSUTCDATETIME()),
 
     CONSTRAINT PK_Assignment PRIMARY KEY (AssignmentID),
-
     CONSTRAINT FK_Assignment_Project FOREIGN KEY (ProjectID)
         REFERENCES dbo.Project (ProjectID),
-
     CONSTRAINT FK_Assignment_Freelancer FOREIGN KEY (FreelancerID)
         REFERENCES dbo.Freelancer (FreelancerID),
-
-    CONSTRAINT FK_Assignment_Proposal
-        FOREIGN KEY (ProposalID, ProjectID, FreelancerID)
+    CONSTRAINT FK_Assignment_Proposal FOREIGN KEY (ProposalID, ProjectID, FreelancerID)
         REFERENCES dbo.Proposal
             (ProposalID, ProjectID, FreelancerID),
-
     CONSTRAINT FK_Assignment_ServiceRequest FOREIGN KEY (RequestID)
         REFERENCES dbo.ServiceRequest (RequestID),
-
     CONSTRAINT UQ_Assignment_ProjectID UNIQUE (ProjectID),
 
     CONSTRAINT CK_Assignment_Origin CHECK (
@@ -640,19 +567,15 @@ CREATE TABLE dbo.Assignment (
         OR
         (ProposalID IS NULL AND RequestID IS NOT NULL)
     ),
-
     CONSTRAINT CK_Assignment_AgreedAmount CHECK (
         AgreedAmount > 0
     ),
-
     CONSTRAINT CK_Assignment_DueAt CHECK (
         DueAt > AssignedAt
     ),
-
     CONSTRAINT CK_Assignment_Status CHECK (
         Status IN ('Active', 'Completed', 'Cancelled')
     ),
-
     CONSTRAINT CK_Assignment_CompletedAt CHECK (
         (
             Status = 'Completed'
@@ -666,7 +589,6 @@ CREATE TABLE dbo.Assignment (
             AND CompletedAt IS NULL
         )
     ),
-
     CONSTRAINT CK_Assignment_UpdatedAt CHECK (
         UpdatedAt >= AssignedAt
     )
@@ -686,12 +608,11 @@ WHERE RequestID IS NOT NULL;
 GO
 
 -- Payment table
-
 CREATE TABLE dbo.Payment (
-    PaymentID INT IDENTITY(1,1) NOT NULL,
+    PaymentID INT IDENTITY(1, 1) NOT NULL,
     AssignmentID INT NOT NULL,
     TransactionReference NVARCHAR(100) NOT NULL,
-    Amount DECIMAL(12,2) NOT NULL,
+    Amount DECIMAL(12, 2) NOT NULL,
     PaymentMethod VARCHAR(30) NOT NULL,
     Status VARCHAR(20) NOT NULL
         CONSTRAINT DF_Payment_Status DEFAULT ('Pending'),
@@ -703,34 +624,27 @@ CREATE TABLE dbo.Payment (
         CONSTRAINT DF_Payment_UpdatedAt DEFAULT (SYSUTCDATETIME()),
 
     CONSTRAINT PK_Payment PRIMARY KEY (PaymentID),
-
     CONSTRAINT FK_Payment_Assignment FOREIGN KEY (AssignmentID)
         REFERENCES dbo.Assignment (AssignmentID),
-
-    CONSTRAINT UQ_Payment_TransactionReference
-        UNIQUE (TransactionReference),
+    CONSTRAINT UQ_Payment_TransactionReference UNIQUE (TransactionReference),
 
     CONSTRAINT CK_Payment_TransactionReference CHECK (
         LEN(TRIM(TransactionReference)) > 0
     ),
-
     CONSTRAINT CK_Payment_Amount CHECK (
         Amount > 0
     ),
-
     CONSTRAINT CK_Payment_PaymentMethod CHECK (
         PaymentMethod IN (
             'Card', 'BankTransfer', 'DigitalWallet'
         )
     ),
-
     CONSTRAINT CK_Payment_Status CHECK (
         Status IN (
             'Pending', 'Completed', 'Failed',
             'Cancelled', 'Refunded'
         )
     ),
-
     CONSTRAINT CK_Payment_PaidAt CHECK (
         (
             Status IN ('Completed', 'Refunded')
@@ -744,7 +658,6 @@ CREATE TABLE dbo.Payment (
             AND PaidAt IS NULL
         )
     ),
-
     CONSTRAINT CK_Payment_RefundedAt CHECK (
         (
             Status = 'Refunded'
@@ -761,7 +674,6 @@ CREATE TABLE dbo.Payment (
             AND RefundedAt IS NULL
         )
     ),
-
     CONSTRAINT CK_Payment_UpdatedAt CHECK (
         UpdatedAt >= CreatedAt
     )
@@ -769,9 +681,8 @@ CREATE TABLE dbo.Payment (
 GO
 
 -- Review table
-
 CREATE TABLE dbo.Review (
-    ReviewID INT IDENTITY(1,1) NOT NULL,
+    ReviewID INT IDENTITY(1, 1) NOT NULL,
     AssignmentID INT NOT NULL,
     ReviewerUserID INT NOT NULL,
     Rating TINYINT NOT NULL,
@@ -782,20 +693,15 @@ CREATE TABLE dbo.Review (
         CONSTRAINT DF_Review_UpdatedAt DEFAULT (SYSUTCDATETIME()),
 
     CONSTRAINT PK_Review PRIMARY KEY (ReviewID),
-
     CONSTRAINT FK_Review_Assignment FOREIGN KEY (AssignmentID)
         REFERENCES dbo.Assignment (AssignmentID),
-
     CONSTRAINT FK_Review_Reviewer FOREIGN KEY (ReviewerUserID)
         REFERENCES dbo.UserAccount (UserID),
-
-    CONSTRAINT UQ_Review_Assignment_Reviewer
-        UNIQUE (AssignmentID, ReviewerUserID),
+    CONSTRAINT UQ_Review_Assignment_Reviewer UNIQUE (AssignmentID, ReviewerUserID),
 
     CONSTRAINT CK_Review_Rating CHECK (
         Rating BETWEEN 1 AND 5
     ),
-
     CONSTRAINT CK_Review_UpdatedAt CHECK (
         UpdatedAt >= CreatedAt
     )
@@ -803,9 +709,8 @@ CREATE TABLE dbo.Review (
 GO
 
 -- Dispute table
-
 CREATE TABLE dbo.Dispute (
-    DisputeID INT IDENTITY(1,1) NOT NULL,
+    DisputeID INT IDENTITY(1, 1) NOT NULL,
     AssignmentID INT NOT NULL,
     RaisedByUserID INT NOT NULL,
     HandledByUserID INT NULL,
@@ -821,28 +726,22 @@ CREATE TABLE dbo.Dispute (
     ResolvedAt DATETIME2(0) NULL,
 
     CONSTRAINT PK_Dispute PRIMARY KEY (DisputeID),
-
     CONSTRAINT FK_Dispute_Assignment FOREIGN KEY (AssignmentID)
         REFERENCES dbo.Assignment (AssignmentID),
-
     CONSTRAINT FK_Dispute_RaisedBy FOREIGN KEY (RaisedByUserID)
         REFERENCES dbo.UserAccount (UserID),
-
     CONSTRAINT FK_Dispute_HandledBy FOREIGN KEY (HandledByUserID)
         REFERENCES dbo.UserAccount (UserID),
 
     CONSTRAINT CK_Dispute_Subject CHECK (
         LEN(TRIM(Subject)) > 0
     ),
-
     CONSTRAINT CK_Dispute_Description CHECK (
         LEN(TRIM(Description)) > 0
     ),
-
     CONSTRAINT CK_Dispute_Status CHECK (
         Status IN ('Open', 'UnderReview', 'Resolved', 'Rejected')
     ),
-
     CONSTRAINT CK_Dispute_ResolutionNotes CHECK (
         (
             Status IN ('Resolved', 'Rejected')
@@ -854,7 +753,6 @@ CREATE TABLE dbo.Dispute (
             Status IN ('Open', 'UnderReview')
         )
     ),
-
     CONSTRAINT CK_Dispute_ResolvedAt CHECK (
         (
             Status IN ('Resolved', 'Rejected')
@@ -868,14 +766,13 @@ CREATE TABLE dbo.Dispute (
             AND ResolvedAt IS NULL
         )
     ),
-
     CONSTRAINT CK_Dispute_UpdatedAt CHECK (
         UpdatedAt >= CreatedAt
     )
 );
 GO
 
--- Supporting indexes
+-- 5. Supporting indexes
 
 CREATE NONCLUSTERED INDEX IX_AISkill_CategoryID
 ON dbo.AISkill (CategoryID);
