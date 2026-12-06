@@ -536,6 +536,42 @@ BEGIN
 END;
 GO
 
+-- Trigger 04: Validate review eligibility
+CREATE OR ALTER TRIGGER dbo.TR_Review_ValidateEligibility
+ON dbo.Review
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    -- Reviews are permitted only after the assignment is completed.
+    IF EXISTS (
+        SELECT 1
+        FROM inserted AS i
+        INNER JOIN dbo.Assignment AS a
+            ON i.AssignmentID = a.AssignmentID
+        WHERE a.Status <> 'Completed'
+    )
+        THROW 50023, 'Reviews require a completed assignment.', 1;
+
+    -- Only the project's client and assigned freelancer may review it.
+    IF EXISTS (
+        SELECT 1
+        FROM inserted AS i
+        INNER JOIN dbo.Assignment AS a
+            ON i.AssignmentID = a.AssignmentID
+        INNER JOIN dbo.Project AS p
+            ON a.ProjectID = p.ProjectID
+        INNER JOIN dbo.Client AS c
+            ON p.ClientID = c.ClientID
+        INNER JOIN dbo.Freelancer AS f
+            ON a.FreelancerID = f.FreelancerID
+        WHERE i.ReviewerUserID NOT IN (c.UserID, f.UserID)
+    )
+        THROW 50024, 'Only assignment participants may submit reviews.', 1;
+END;
+GO
+
 -- Function 01: Calculate total paid
 CREATE OR ALTER FUNCTION dbo.fn_CalculateTotalPaid
 (
