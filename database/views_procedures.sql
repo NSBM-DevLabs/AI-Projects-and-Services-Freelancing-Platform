@@ -800,3 +800,76 @@ BEGIN
 END;
 GO
 
+-- Stored Procedure 05: Find matching freelancers
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_FindMatchingFreelancers
+    @ProjectID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @ProjectID IS NULL OR @ProjectID <= 0
+        THROW 51401, 'Invalid project ID.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.Project WHERE ProjectID = @ProjectID)
+        THROW 51402, 'Project does not exist.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.Project WHERE ProjectID = @ProjectID
+                   AND ProjectType = 'Posted' AND Status = 'Open')
+        THROW 51403, 'Matching requires an Open posted project.', 1;
+
+    -- Convert proficiency labels to comparable numeric levels.
+    ;WITH RequiredSkills AS
+    (
+        SELECT SkillID, IsMandatory,
+            CASE MinimumProficiency WHEN 'Beginner' THEN 1
+                WHEN 'Intermediate' THEN 2 WHEN 'Advanced' THEN 3
+                WHEN 'Expert' THEN 4 END AS MinimumLevel
+        FROM dbo.ProjectSkill WHERE ProjectID = @ProjectID
+    ),
+    SkillTotals AS
+    (
+        SELECT COUNT(*) AS TotalSkills,
+            COUNT(CASE WHEN IsMandatory = 1 THEN 1 END) AS MandatorySkills
+        FROM RequiredSkills
+    ),
+    Matches AS
+    (
+        SELECT fs.FreelancerID, COUNT(*) AS MatchedSkills,
+            COUNT(CASE WHEN rs.IsMandatory = 1 THEN 1 END) AS MatchedMandatorySkills
+        FROM RequiredSkills AS rs
+        JOIN dbo.FreelancerSkill AS fs ON fs.SkillID = rs.SkillID
+        WHERE CASE fs.ProficiencyLevel WHEN 'Beginner' THEN 1
+                WHEN 'Intermediate' THEN 2 WHEN 'Advanced' THEN 3
+                WHEN 'Expert' THEN 4 END >= rs.MinimumLevel
+        GROUP BY fs.FreelancerID
+    ),
+    Eligible AS
+    (
+        SELECT f.FreelancerID, CONCAT(u.FirstName, N' ', u.LastName) AS FreelancerName,
+            f.ProfessionalTitle, f.YearsOfExperience,
+            st.TotalSkills, st.MandatorySkills,
+            COALESCE(m.MatchedSkills, 0) AS MatchedSkills,
+            COALESCE(m.MatchedMandatorySkills, 0) AS MatchedMandatorySkills,
+            CAST(COALESCE(m.MatchedSkills, 0) * 100.00 / NULLIF(st.TotalSkills, 0)
+                AS DECIMAL(5,2)) AS SkillMatchPercent,
+            dbo.fn_CalculateFreelancerRating(f.FreelancerID) AS AverageRating
+        FROM dbo.Freelancer AS f
+        JOIN dbo.UserAccount AS u ON u.UserID = f.UserID
+        JOIN dbo.Role AS r ON r.RoleID = u.RoleID
+        CROSS JOIN SkillTotals AS st
+        LEFT JOIN Matches AS m ON m.FreelancerID = f.FreelancerID
+        WHERE f.IsAvailable = 1 AND u.Status = 'Active' AND r.RoleName = 'Freelancer'
+            AND COALESCE(m.MatchedMandatorySkills, 0) = st.MandatorySkills
+    )
+    SELECT ROW_NUMBER() OVER (ORDER BY MatchedSkills DESC, AverageRating DESC,
+            FreelancerID ASC) AS MatchRank,
+        FreelancerID, FreelancerName, ProfessionalTitle, YearsOfExperience,
+        TotalSkills, MandatorySkills, MatchedSkills, MatchedMandatorySkills,
+        SkillMatchPercent, AverageRating
+    FROM Eligible
+    ORDER BY MatchRank;
+END;
+GO
+
