@@ -388,3 +388,134 @@ BEGIN
 END;
 GO
 
+-- Stored Procedure 02: Accept a service request
+
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_AcceptServiceRequest
+    @RequestID INT,
+    @FreelancerUserID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET ANSI_WARNINGS ON;
+    SET ANSI_PADDING ON;
+    SET CONCAT_NULL_YIELDS_NULL ON;
+    SET ARITHABORT ON;
+    SET NUMERIC_ROUNDABORT OFF;
+
+    DECLARE @EntryTranCount INT = @@TRANCOUNT,
+        @SavepointCreated BIT = 0, @ContextChanged BIT = 0,
+        @PreviousUser SQL_VARIANT = SESSION_CONTEXT(N'UserID'),
+        @ClientID INT, @ServiceID INT, @FreelancerID INT, @OwnerUserID INT,
+        @CategoryID INT, @Title NVARCHAR(200), @Requirements NVARCHAR(MAX),
+        @RequestStatus VARCHAR(20), @ServiceStatus VARCHAR(20),
+        @Amount DECIMAL(12,2), @DeliveryDays SMALLINT,
+        @RequestedAt DATETIME2(0), @RequestUpdatedAt DATETIME2(0),
+        @Now DATETIME2(0), @DueAt DATETIME2(0),
+        @ProjectID INT, @AssignmentID INT;
+
+    BEGIN TRY
+        IF @RequestID IS NULL OR @RequestID <= 0
+            OR @FreelancerUserID IS NULL OR @FreelancerUserID <= 0
+            THROW 51101, 'Invalid input parameters.', 1;
+
+        IF @EntryTranCount = 0
+            BEGIN TRANSACTION;
+        ELSE
+        BEGIN
+            SAVE TRANSACTION AcceptRequestSave;
+            SET @SavepointCreated = 1;
+        END;
+
+        -- Serialize competing acceptance attempts on the request row.
+        SELECT @ClientID = ClientID, @ServiceID = ServiceID,
+            @Requirements = Requirements, @Amount = RequestedAmount,
+            @DeliveryDays = RequestedDeliveryDays, @RequestStatus = Status,
+            @RequestedAt = RequestedAt, @RequestUpdatedAt = UpdatedAt
+        FROM dbo.ServiceRequest WITH (UPDLOCK, HOLDLOCK)
+        WHERE RequestID = @RequestID;
+        IF @ServiceID IS NULL
+            THROW 51102, 'Service request does not exist.', 1;
+
+        SELECT @FreelancerID = s.FreelancerID, @CategoryID = s.CategoryID,
+            @Title = s.Title, @ServiceStatus = s.Status, @OwnerUserID = f.UserID
+        FROM dbo.AIService AS s WITH (HOLDLOCK)
+        JOIN dbo.Freelancer AS f WITH (HOLDLOCK) ON f.FreelancerID = s.FreelancerID
+        WHERE s.ServiceID = @ServiceID;
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.Freelancer AS f WITH (HOLDLOCK)
+            JOIN dbo.UserAccount AS u WITH (HOLDLOCK) ON u.UserID = f.UserID
+            JOIN dbo.Role AS r WITH (HOLDLOCK) ON r.RoleID = u.RoleID
+            WHERE u.UserID = @FreelancerUserID AND u.Status = 'Active'
+                AND r.RoleName = 'Freelancer'
+        )
+            THROW 51103, 'Invalid or inactive freelancer account.', 1;
+        IF @OwnerUserID IS NULL OR @OwnerUserID <> @FreelancerUserID
+            THROW 51104, 'Freelancer does not own the service listing.', 1;
+        IF @RequestStatus <> 'Pending'
+            THROW 51105, 'Service request is not Pending.', 1;
+        IF @ServiceStatus <> 'Active'
+            THROW 51106, 'Service listing is not Active.', 1;
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.Client AS c WITH (HOLDLOCK)
+            JOIN dbo.UserAccount AS u WITH (HOLDLOCK) ON u.UserID = c.UserID
+            JOIN dbo.Role AS r WITH (HOLDLOCK) ON r.RoleID = u.RoleID
+            WHERE c.ClientID = @ClientID AND u.Status = 'Active'
+                AND r.RoleName = 'Client'
+        )
+            THROW 51107, 'Invalid or inactive client account.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.Assignment WITH (UPDLOCK, HOLDLOCK)
+                   WHERE RequestID = @RequestID)
+            THROW 51108, 'Service request already has an assignment.', 1;
+
+        SET @Now = SYSUTCDATETIME();
+        IF @Now < @RequestedAt OR @Now < @RequestUpdatedAt
+            THROW 51109, 'Invalid timestamp chronology.', 1;
+        SET @DueAt = DATEADD(DAY, @DeliveryDays, @Now);
+        EXEC sys.sp_set_session_context @key = N'UserID', @value = @FreelancerUserID;
+        SET @ContextChanged = 1;
+
+        -- Service projects begin as Assigned; use the requested terms.
+        INSERT dbo.Project (ClientID, CategoryID, Title, Description, ProjectType,
+            Budget, Deadline, Status, CreatedAt, UpdatedAt)
+        VALUES (@ClientID, @CategoryID, @Title, @Requirements, 'Service',
+            @Amount, @DueAt, 'Assigned', @Now, @Now);
+        SET @ProjectID = CONVERT(INT, SCOPE_IDENTITY());
+
+        UPDATE dbo.ServiceRequest
+        SET Status = 'Accepted', DecisionAt = @Now, UpdatedAt = @Now
+        WHERE RequestID = @RequestID;
+
+        INSERT dbo.Assignment (ProjectID, FreelancerID, ProposalID, RequestID,
+            AgreedAmount, AssignedAt, DueAt, Status, UpdatedAt)
+        VALUES (@ProjectID, @FreelancerID, NULL, @RequestID,
+            @Amount, @Now, @DueAt, 'Active', @Now);
+        SET @AssignmentID = CONVERT(INT, SCOPE_IDENTITY());
+
+        EXEC sys.sp_set_session_context @key = N'UserID', @value = @PreviousUser;
+        SET @ContextChanged = 0;
+        IF @EntryTranCount = 0
+            COMMIT TRANSACTION;
+
+        SELECT @AssignmentID AS AssignmentID, @ProjectID AS ProjectID,
+            @RequestID AS RequestID, @FreelancerID AS FreelancerID,
+            @Amount AS AgreedAmount, @Now AS AssignedAt, @DueAt AS DueAt;
+    END TRY
+    BEGIN CATCH
+        IF @EntryTranCount = 0 AND XACT_STATE() <> 0
+            ROLLBACK TRANSACTION;
+        ELSE IF @SavepointCreated = 1 AND XACT_STATE() = 1
+            ROLLBACK TRANSACTION AcceptRequestSave;
+
+        -- A doomed caller transaction must be rolled back by the caller.
+        IF @ContextChanged = 1
+            EXEC sys.sp_set_session_context @key = N'UserID', @value = @PreviousUser;
+        THROW;
+    END CATCH;
+END;
+GO
+
+
