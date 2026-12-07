@@ -1,14 +1,22 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="hero">
-    <h1>Find AI talent or<br class="desktop-break"> launch your AI project.</h1>
-    <p>Hire ready-to-order AI services directly from freelancers, or post a custom project and review tailored proposals.</p>
-    <div class="actions">
-        <a class="button" href="{{ url_for('services') }}">Browse AI services</a>
-        <a class="button button-secondary" href="{{ url_for('projects') }}">Browse open projects</a>
-        {% if not current_user %}
-            <a class="button button-secondary" href="{{ url_for('signup', role='freelancer') }}">Become a Freelancer</a>
-        {% endif %}
+    <div class="hero-copy">
+        <h1>Find the right people for your <span>next AI project.</span></h1>
+        <p>Hire AI specialists for fixed-price services or post a custom project and compare proposals.</p>
+        {% include "_service_search.html" %}
+        <div class="actions">
+            <a href="{{ url_for('services') }}">Browse AI services</a>
+            <a href="{{ url_for('projects') }}">Browse open projects</a>
+            {% if not current_user %}
+                <a href="{{ url_for('signup', role='freelancer') }}">Become a Freelancer</a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="hero-gallery" aria-hidden="true">
+        <img src="{{ url_for('static', filename='images/classifier.webp') }}" alt="" width="720" height="480">
+        <img src="{{ url_for('static', filename='images/vision.webp') }}" alt="" width="720" height="480">
+        <img src="{{ url_for('static', filename='images/analytics.webp') }}" alt="" width="720" height="480">
     </div>
 </section>
 <section class="grid home-paths" aria-label="Marketplace workflows">

@@ -1,5 +1,5 @@
 {% if services %}
-    <div class="grid gig-grid">
+    <div class="grid gig-grid{% if catalog_layout %} catalog-grid{% endif %}">
         {% for service in services %}
             <article class="panel gig-card stack">
                 <p class="category">{{ service.CategoryName }}</p>

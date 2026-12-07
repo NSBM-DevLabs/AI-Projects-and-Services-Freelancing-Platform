@@ -2,7 +2,7 @@
 {% set signing_up = mode == "signup" %}
 {% block title %}{{ "Create an account" if signing_up else "Log in" }}{% endblock %}
 {% block content %}
-<section class="form-panel stack">
+<section class="panel form-panel auth-panel stack">
     <header>
         <h1>{{ "Create a " ~ role ~ " account" if signing_up else "Log in" }}</h1>
         {% if next_path %}
