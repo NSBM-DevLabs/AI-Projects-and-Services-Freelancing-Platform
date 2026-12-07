@@ -7,6 +7,7 @@ from functools import wraps
 from flask import (
     Flask, abort, flash, g, redirect, render_template, request, session, url_for,
 )
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from marketplace import Marketplace
@@ -16,6 +17,7 @@ import db
 
 def create_app():
     app = Flask(__name__)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
         SESSION_COOKIE_SAMESITE="Lax",
@@ -95,6 +97,10 @@ def create_app():
     @app.get("/")
     def home():
         return render_template("index.html")
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}, 200
 
     @app.get("/gigs")
     def gigs():

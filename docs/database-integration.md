@@ -17,7 +17,7 @@ $env:DB_TRUST_CERTIFICATE = "yes"
 .\.venv\Scripts\python.exe -m flask --app app run --debug
 ```
 
-Change the server setting to match the local SQL Server instance. The connection uses Windows Authentication, so the Windows account running Flask must have the required database permissions.
+Change the server setting to match the local SQL Server instance. When `DB_USER` is unset, the connection uses Windows Authentication, so the Windows account running Flask must have the required database permissions. When deploying to Azure SQL Database or connecting with SQL authentication, set `DB_USER`, `DB_PASSWORD`, and optionally `DB_CONNECTION_TIMEOUT` (see [azure-hosting.md](azure-hosting.md)).
 
 The [.env.example](../.env.example) file documents the settings and is not loaded automatically by the connection module. PowerShell environment variables apply to the current terminal and its child processes. Enable certificate trust only for local development; use a trusted server certificate and disable this exception elsewhere.
 
