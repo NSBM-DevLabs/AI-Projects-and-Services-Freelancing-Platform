@@ -72,7 +72,9 @@ def list_client_projects(client_id):
             p.CreatedAt,
             c.CategoryName,
             f.FreelancerID,
-            CONCAT(fu.FirstName, N' ', fu.LastName) AS FreelancerName,
+            CASE
+                WHEN fu.UserID IS NOT NULL THEN CONCAT(fu.FirstName, N' ', fu.LastName)
+            END AS FreelancerName,
             (
                 SELECT COUNT(*)
                 FROM dbo.Proposal AS pr
@@ -189,7 +191,9 @@ def get_project_detail(project_id):
             a.AssignmentID,
             a.FreelancerID,
             f.UserID AS FreelancerUserID,
-            CONCAT(fu.FirstName, N' ', fu.LastName) AS FreelancerName,
+            CASE
+                WHEN fu.UserID IS NOT NULL THEN CONCAT(fu.FirstName, N' ', fu.LastName)
+            END AS FreelancerName,
             a.AgreedAmount,
             a.AssignedAt,
             a.DueAt,
@@ -300,7 +304,9 @@ def list_project_status_history(project_id):
             h.PreviousStatus,
             h.NewStatus,
             h.ChangedAt,
-            CONCAT(u.FirstName, N' ', u.LastName) AS ChangedByName
+            CASE
+                WHEN u.UserID IS NOT NULL THEN CONCAT(u.FirstName, N' ', u.LastName)
+            END AS ChangedByName
         FROM dbo.ProjectStatusHistory AS h
         LEFT JOIN dbo.UserAccount AS u
             ON u.UserID = h.ChangedByUserID
@@ -338,8 +344,10 @@ def create_posted_project(
         if cursor.fetchone() is None:
             raise db.DatabaseError("Selected AI category is not active.")
 
-        cursor.execute(
+        project_id = db.fetch_scalar(
+            cursor,
             """
+            SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             IF ? <= @Now
                 THROW 51901, 'Project deadline must be in the future.', 1;
@@ -367,7 +375,6 @@ def create_posted_project(
             budget,
             deadline,
         )
-        project_id = cursor.fetchone()[0]
 
         for req in requirements:
             cursor.execute(
@@ -465,8 +472,10 @@ def submit_proposal(project_id, freelancer_id, cover_letter, proposed_amount, es
         if cursor.fetchone() is not None:
             raise db.DatabaseError("You have already submitted a proposal for this project.")
 
-        cursor.execute(
+        return db.fetch_scalar(
+            cursor,
             """
+            SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             INSERT INTO dbo.Proposal (
                 ProjectID,
@@ -488,7 +497,6 @@ def submit_proposal(project_id, freelancer_id, cover_letter, proposed_amount, es
             proposed_amount,
             estimated_delivery_days,
         )
-        return cursor.fetchone()[0]
 
     return db.run_transaction(insert_proposal)
 
@@ -509,8 +517,10 @@ def accept_proposal(proposal_id, client_user_id):
 def reject_proposal(proposal_id, client_id):
     """Reject a pending proposal on an Open project owned by the client."""
     def run_reject(cursor):
-        cursor.execute(
+        updated = db.fetch_scalar(
+            cursor,
             """
+            SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             UPDATE pr
             SET
@@ -524,11 +534,12 @@ def reject_proposal(proposal_id, client_id):
                 AND p.ClientID = ?
                 AND p.Status = 'Open'
                 AND pr.Status = 'Pending';
+            SELECT @@ROWCOUNT;
             """,
             proposal_id,
             client_id,
         )
-        if cursor.rowcount == 0:
+        if not updated:
             raise db.DatabaseError("Only pending proposals on your Open projects can be rejected.")
 
     db.run_transaction(run_reject)
@@ -537,8 +548,10 @@ def reject_proposal(proposal_id, client_id):
 def withdraw_proposal(proposal_id, freelancer_id):
     """Withdraw a freelancer's own pending proposal."""
     def run_withdraw(cursor):
-        cursor.execute(
+        updated = db.fetch_scalar(
+            cursor,
             """
+            SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             UPDATE dbo.Proposal
             SET
@@ -548,11 +561,12 @@ def withdraw_proposal(proposal_id, freelancer_id):
             WHERE ProposalID = ?
                 AND FreelancerID = ?
                 AND Status = 'Pending';
+            SELECT @@ROWCOUNT;
             """,
             proposal_id,
             freelancer_id,
         )
-        if cursor.rowcount == 0:
+        if not updated:
             raise db.DatabaseError("Only your pending proposals can be withdrawn.")
 
     db.run_transaction(run_withdraw)

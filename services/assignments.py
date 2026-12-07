@@ -230,7 +230,9 @@ def list_assignment_disputes(assignment_id):
             d.CreatedAt,
             d.ResolvedAt,
             CONCAT(ru.FirstName, N' ', ru.LastName) AS RaisedByName,
-            CONCAT(hu.FirstName, N' ', hu.LastName) AS HandledByName
+            CASE
+                WHEN hu.UserID IS NOT NULL THEN CONCAT(hu.FirstName, N' ', hu.LastName)
+            END AS HandledByName
         FROM dbo.Dispute AS d
         INNER JOIN dbo.UserAccount AS ru
             ON ru.UserID = d.RaisedByUserID
