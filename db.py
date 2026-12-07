@@ -4,6 +4,7 @@ import os
 import re
 
 from flask import g
+from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
 
@@ -11,6 +12,9 @@ try:
     import pyodbc
 except ImportError:
     pyodbc = None
+
+
+load_dotenv()
 
 
 class DatabaseError(Exception):
