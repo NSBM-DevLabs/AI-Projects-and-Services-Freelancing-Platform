@@ -1,5 +1,5 @@
-"""Generate editable Draw.io ER/EER layout revision 3. Python 3 standard library only.
-Run: python generate_eerd_rev3.py [output.drawio]
+"""Generate editable Draw.io ER/EER layout revision 4. Python 3 standard library only.
+Run: python generate_logical.py [output.drawio]
 Schema and layout are maintained below; no SQL is executed.
 """
 import xml.etree.ElementTree as ET

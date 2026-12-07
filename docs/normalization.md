@@ -1,10 +1,10 @@
 # Normalization analysis — Specification v1.1
 
-**Reviewable technical draft | Logical EER Revision 4 | Companion to relational_schema.md**
+**Implemented database design | Logical EER Revision 4 | Companion to relational_schema.md**
 
 ## 1. Scope and method
 
-The coursework requires normalization up to 3NF with relevant steps. This analysis uses the actual Revision 4 compressed Draw.io model, its generator and the updated relational mapping. The full standalone v1.1 specification is not available; domains and lifecycle assumptions are taken from the mapping and agreed clarifications. Functional dependencies (FDs) describe business rules for all legal states, not coincidences in sample data. No SQL has been created or executed.
+The coursework requires normalization up to 3NF with relevant steps. This analysis uses the Revision 4 Draw.io model, its generator, the relational mapping and the implemented SQL Server schema. Functional dependencies (FDs) describe business rules for all legal states, not coincidences in sample data. The analysis is based on the documented domains and business assumptions; SQL constraints and workflow tests provide separate evidence of implementation integrity.
 
 Notation: X → Y means equal X values imply equal Y values. A candidate key is a minimal superkey. A prime attribute belongs to at least one candidate key. 1NF requires single-valued attributes and no repeating groups; 2NF additionally excludes partial dependencies of nonprime attributes on candidate keys; 3NF requires each nontrivial FD X → A to have a superkey determinant or a prime dependent. BCNF is stricter: every nontrivial determinant must be a superkey. SQL NULL is not an ordinary relational value; conditional keys and dependencies are analyzed on the relevant non-null subsets, not asserted globally.
 
@@ -328,7 +328,7 @@ Multiple disputes per assignment and raiser are allowed. Handler and resolution 
 
 For the proposal-origin subset (ProposalID present), ProposalID → ProjectID, FreelancerID follows from the proposal composite FK. The filtered unique index also makes ProposalID a key of that subset; consequently this FD is not by itself a 3NF violation there. ProjectID is already a global alternate key of Assignment. For request-origin rows, ProposalID is NULL, so it is not a global candidate key and no global FD with ProposalID as determinant should be inferred. RequestID is a key of its non-null subset. Across the two paths, the repeated project/freelancer references are controlled cross-relation redundancy, not evidence of an unconditional transitive dependency within Assignment. Under the documented unconditional FDs Assignment meets classical 3NF. Nullable conditional identifiers and cross-table equalities still require integrity safeguards; this conclusion does not assert unmodeled dependencies.
 
-A proposal already identifies its project and freelancer. A request identifies its client and service; ServiceID identifies the listing owner. RequestID does not directly identify a ProjectID in ServiceRequest; the project is created on acceptance and linked via Assignment. Keep the uniform Assignment structure for both pathways and stable contract references. Removing the columns would complicate uniform joins and project uniqueness; adding origin-specific tables would change the approved scope. Enforce the proposal composite FK, XOR, unique ProjectID, filtered unique origin indexes and accepted status/participant matching in protected transactional writes. Prevent changes to accepted origin participants, project owner and listing owner that invalidate the contract. This is a design trade-off, not a performance claim backed by benchmarks.
+A proposal already identifies its project and freelancer. A request identifies its client and service; ServiceID identifies the listing owner. RequestID does not directly identify a ProjectID in ServiceRequest; the project is created on acceptance and linked via Assignment. Keep the uniform Assignment structure for both pathways and stable contract references. Removing the columns would complicate uniform joins and project uniqueness; adding origin-specific tables would change the approved scope. The DDL implements the proposal composite FK, XOR CHECK, unique ProjectID and filtered unique origin indexes. `TR_Assignment_UpdateProjectStatus` validates accepted origins and prevents changes to assignment ownership, origin and agreed amount. The two acceptance procedures create assignments transactionally. Flask must restrict subsequent changes to accepted origin participants, project owner and listing owner that could invalidate an existing contract; the assignment trigger alone does not protect all parent-table updates. This is a design trade-off, not a performance claim backed by benchmarks.
 
 ## 8. Historical snapshots and derived facts
 
@@ -341,9 +341,13 @@ A proposal already identifies its project and freelancer. A request identifies i
 | Assignment.AgreedAmount, DueAt | Accepted contract terms | AssignmentID or ProjectID determines contract; initialize from accepted origin |
 | Payment.Amount | Individual payment | PaymentID or TransactionReference determines amount |
 
-Snapshot equality at acceptance is a business rule, not necessarily an enduring FD from the current listing. Protect accepted terms from silent edits; no amendment workflow is assumed. Service-origin project creation uses one UTC timestamp, request amount and delivery days, request requirements and listing title/category, with project and assignment creation atomic. Current Project.Status and status history are intentional state/event redundancy: initial and change events must be recorded transactionally, and current state must match latest event. History ordering should use HistoryID to break timestamp ties.
+Snapshot equality at acceptance is a business rule, not necessarily an enduring FD from the current listing. The assignment trigger protects the agreed amount against direct changes; other accepted terms require protected application writes. No amendment workflow is implemented. `usp_AcceptServiceRequest` creates the project and assignment atomically using one UTC timestamp, request amount and delivery days, request requirements and listing title/category. Current Project.Status and status history are intentional state/event redundancy: `TR_Project_StatusHistory` records initial and genuine status changes in the same transaction. History ordering should use HistoryID to break timestamp ties; direct history edits must be restricted.
 
-Do not store reviewee, rating averages, outstanding balance, payment totals or commission. Payment methods are Card, BankTransfer and DigitalWallet; USD simulated payments only. Current retained paid amount is SUM(Amount) for Completed rows, excluding Refunded; Commission is calculated per payment as ROUND(Amount * 0.10, 2), using exact decimal arithmetic; sum the rounded fees for Completed rows. Historical revenue recognizes the same rounded fee at PaidAt for Completed and Refunded rows and reverses it at RefundedAt. Do not subtract refunded rows twice. Aggregate using a widened decimal type. Outstanding balance is agreed amount minus retained paid amount; concurrency-safe validation prevents overpayment.
+Reviewee, rating averages, outstanding balance, payment totals and commission are derived rather than stored. `TR_Review_ValidateEligibility` restricts review inserts and updates to completed assignments and their participants. `fn_CalculateFreelancerRating` averages client reviews of completed assignments and returns NULL when no qualifying review exists.
+
+Payment methods are Card, BankTransfer and DigitalWallet; USD simulated payments only. `fn_CalculateTotalPaid` sums Amount for Completed rows, excluding Refunded rows. `fn_CalculateOutstandingBalance` returns agreed amount minus retained paid amount for Active assignments and zero for Completed or Cancelled assignments. Both functions return NULL for an unknown assignment. `TR_Payment_ValidateAmount` validates payment transitions and uses locking to prevent overpayment. `usp_RefundPayment` records a full refund of a Completed payment by an active administrator while the assignment is Active; the refund is excluded from retained paid totals.
+
+The reporting views calculate commission per Completed payment as ROUND(Amount * 0.10, 2), using exact decimal arithmetic, and sum the rounded fees. Freelancer net earnings are retained paid amount minus commission. Refunded amounts are reported separately and are not subtracted twice. The implemented reporting views provide current totals; historical period revenue and refund reversals by PaidAt and RefundedAt would require separate reporting logic.
 
 ## 9. Validation and final assessment
 
@@ -355,13 +359,11 @@ Do not store reviewee, rating averages, outstanding balance, payment totals or c
 | 1NF / 2NF | All 18 satisfy under stated atomic domains and FDs |
 | 3NF | 18/18 relations satisfy 3NF under stated FDs; Assignment safeguards in section 7 |
 | Architecture | No tables, attributes or relationships added or removed |
-| SQL validation | Not performed; no database or DDL created |
+| SQL validation | 18 tables, 149 columns, 29 foreign keys and 71 CHECK constraints implemented; clean installation audit passed 44/44 checks with 430 application records |
 
-The decomposition examples demonstrate relevant normalization steps and local dependency preservation. They are not a formal universal-relation decomposition or proof of every business rule. Cross-table constraints, lifecycle transitions, history and participant consistency require later implementation tests. The single-price service decision remains the approved design; teammate UI confirmation remains pending. The full standalone specification was unavailable, so remaining domains/defaults require dictionary review. Review this draft, explain the FDs in your own words and declare AI assistance according to the assessment guidance before submission.
+The decomposition examples demonstrate relevant normalization steps and local dependency preservation. They are not a formal universal-relation decomposition or proof of every business rule. SQL constraints, four triggers and six stored procedures implement key integrity and workflow rules; the installation and targeted database tests provide evidence for the tested cases. Role/profile consistency, dispute participant and handler validation, and protection against unauthorized direct writes remain application integration requirements. The implemented schema supports single-price services and client-posted projects; the current Flask MVP has not yet been integrated with SQL Server. AI assistance must be declared according to the assessment guidance.
 
-Next: final data dictionary, then SQL implementation only after review. Keep this file in docs/normalization.md.
-
-## 10. Concise report summary (review and rewrite)
+## 10. Concise report summary
 
 | Table | Candidate keys | Key dependency | 3NF |
 |---|---|---|---|
@@ -386,4 +388,4 @@ Next: final data dictionary, then SQL implementation only after review. Keep thi
 
 The worked example shows atomic values, removal of partial dependencies, then removal of transitive client facts. Assignment retains consistent origin references across tables; historical snapshots preserve terms at the time of agreement. All 18 relations satisfy 3NF under the stated FDs; implementation integrity is a separate test.
 
-Dictionary review note: Role.Description is nullable in Revision 4 and the mapping. This does not change its functional dependencies.
+Role.Description is nullable in Revision 4, the relational mapping and the implemented DDL. This does not change its functional dependencies.

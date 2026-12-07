@@ -1,8 +1,8 @@
 # Relational schema mapping — Specification v1.1
 
-**Audited implementation draft for group approval | Logical EER Revision 4 | SQL Server target**
+**Logical EER Revision 4 | SQL Server 2025 Express**
 
-Sources: `AIFreelance_EERD.drawio` (both pages), `generate_logical.py`, approved design discussion, repository ZIP README. The diagram and generator were compared directly. No SQL has been created or executed. The standalone full v1.1 specification is not present as a separate file; non-diagram domains/defaults below are carried forward from the design discussion and require confirmation during dictionary review.
+Sources: `AIFreelance_EERD.drawio`, `generate_logical.py`, `data_dictionary.xlsx`, `database/ddl_create_tables.sql`, `database/triggers_functions.sql` and `database/views_procedures.sql`. The logical model is retained as Specification v1.1. This mapping describes the implemented database and identifies rules that depend on application-level validation.
 
 ## 1. Map strong and regular entities
 
@@ -10,7 +10,7 @@ Create one relation for each regular entity; retain its identifier as primary ke
 
 ## 2. Map specialization
 
-UserAccount is the supertype. Freelancer and Client are partial, disjoint subtypes: each has its own PK and a mandatory unique UserID FK. Administrator and Manager accounts have neither subtype. Role determines subtype; enforce role/profile consistency on registration and protected writes, including role changes. No new subtype tables.
+UserAccount is the supertype. Freelancer and Client are partial, disjoint subtypes: each has its own PK and a mandatory unique UserID FK. Administrator and Manager accounts have neither subtype. Role determines subtype. The database enforces each profile’s unique UserID and account FK; registration, disjointness and role changes require application-level validation. No role/profile validation trigger is implemented.
 
 ## 3. Map one-to-one relationships
 
@@ -52,7 +52,7 @@ Place the parent PK in the child as FK. Mandatory parent participation from the 
 | 28 | UserAccount (1..1) | raises | Dispute (0..N) | RaisedByUserID |
 | 29 | UserAccount (0..1) | handles | Dispute (0..N) | HandledByUserID |
 
-Endpoint multiplicity means the number of instances at that endpoint per instance at the opposite endpoint. Relationship 14 requires initial history via trigger; relationship 25 is limited to two by participant validation and uniqueness, not by the crow’s-foot symbol alone. Relationship 15 is UserAccount → ProjectStatusHistory, not a duplicate of 14.
+Endpoint multiplicity means the number of instances at that endpoint per instance at the opposite endpoint. Relationship 14 is maintained on project inserts and status changes by `TR_Project_StatusHistory`. Relationship 25 is limited to two by `TR_Review_ValidateEligibility` and the unique reviewer/assignment pair, assuming participant references remain consistent. Relationship 15 is UserAccount → ProjectStatusHistory, not a duplicate of 14.
 
 ## 5. Map many-to-many relationships
 
@@ -60,15 +60,15 @@ Freelancer ↔ AISkill becomes FreelancerSkill with PK (FreelancerID, SkillID), 
 
 ## 6. Map exclusive Assignment origin
 
-Assignment has nullable ProposalID and RequestID; exactly one must be present. The proposal route uses the composite FK described in step 8; the request route uses RequestID. SQL Server composite FK checking is bypassed when ProposalID is NULL, so the XOR and request-path transactional checks are essential. Both origins have optional-one at both endpoints individually; collectively each assignment has exactly one accepted origin. Ensure the request client equals the project client and listing owner equals assigned freelancer. Proposal route must match project and freelancer. Protect accepted origins and assignment participants from inconsistent subsequent changes.
+Assignment has nullable ProposalID and RequestID; exactly one must be present. The proposal route uses the composite FK described in step 8; the request route uses RequestID. SQL Server composite FK checking is bypassed when ProposalID is NULL, so the XOR and request-path transactional checks are essential. Both origins have optional-one at both endpoints individually; collectively each assignment has exactly one accepted origin. `TR_Assignment_UpdateProjectStatus` checks accepted origin, project type and service-request participants on assignment inserts and updates. The composite proposal FK matches project and freelancer. The trigger protects assignment project, freelancer, origins and agreed amount from changes. Later edits to the referenced proposal, request, project owner or service owner still require protected application writes.
 
 ## 7. Document keys and integrity enforcement
 
-PKs and mandatory FKs are NOT NULL. All other attributes are NOT NULL unless marked ?. Use NO ACTION referential deletion by default; preserve history. Single-column identifiers use INT IDENTITY except HistoryID BIGINT IDENTITY; junction PKs are composite. UQ denotes uniqueness, not necessarily a minimal candidate key. Nullable unique origins use filtered unique indexes, not ordinary SQL Server UNIQUE constraints.
+PKs and mandatory FKs are NOT NULL. All other attributes are NOT NULL unless marked ?. All 29 foreign keys use NO ACTION; no cascading deletes are defined. Single-column identifiers use INT IDENTITY except HistoryID BIGINT IDENTITY; junction PKs are composite. UQ denotes uniqueness, not necessarily a minimal candidate key. Nullable unique origins use filtered unique indexes, not ordinary SQL Server UNIQUE constraints.
 
-Use CHECK for row-local domains, positive amounts/durations, rating, date comparisons and XOR; use unique constraints/indexes for uniqueness; use transactions, protected procedures and appropriate set-based triggers for cross-row/table conditions. UTC DATETIME2 timestamps default to SYSUTCDATETIME() where creation/update timestamps are initialized; UpdatedAt must be explicitly maintained. Decision/completion/refund timestamps remain nullable until relevant events.
+CHECK constraints enforce row-local domains, positive amounts and durations, ratings, timestamp comparisons and XOR. Unique constraints and filtered indexes enforce uniqueness. Set-based triggers and stored procedures implement cross-row and cross-table rules for assignment, project history, payment and review workflows. UTC DATETIME2(0) timestamps use SYSUTCDATETIME() for the applicable defaults. UpdatedAt is maintained explicitly. Conditional date checks use IS NULL and IS NOT NULL to avoid accepting UNKNOWN.
 
-Project lifecycle: Open → Assigned → InProgress → Submitted → Completed; Submitted may return to InProgress. Open may be cancelled; cancellation after assignment requires coordinated checks. Service-origin projects start Assigned. Synchronize project and assignment states and timestamps. Status CHECKs alone do not enforce transitions. Payment validation must serialize competing writes for the same assignment and cover updates as well as inserts. Outstanding balance, rating and commission are derived rather than stored.
+Project lifecycle: Open → Assigned → InProgress → Submitted → Completed; Submitted may return to InProgress. Service-origin projects start Assigned. The assigned freelancer starts and submits work; the project owner requests revisions, completes or cancels the project through `usp_UpdateProjectStatus`. Open-project cancellation rejects pending proposals. Completion requires full payment; cancellation of an assignment requires no remaining completed payments. Pending payments are cancelled on closure through the procedure and assignment trigger. Status CHECKs alone do not enforce transitions. Payment writes are protected by assignment-level locking and `TR_Payment_ValidateAmount`. Outstanding balance, rating and commission are derived rather than stored.
 
 ## 8. Complete relational schema (authoritative attribute register)
 
@@ -84,19 +84,19 @@ Notation: PK = primary key; FK = foreign key; UQ = unique; ? = nullable. All unm
 
 `UserAccount(PK UserID, FK RoleID, FirstName, LastName, UQ Email, PasswordHash, PhoneNumber ?, Country ?, ProfileImageURL ?, Status, CreatedAt, UpdatedAt, LastLoginAt ?)`
 
-**Constraints:** Email unique and normalized; names nonblank; store password hash only. Status: Active, Suspended, Inactive. Default Active. Role must exist. Deactivate rather than delete. Email: Nonblank after trimming; normalize email; application validates format. PasswordHash: Nonblank after trimming; store encoded hash only. UpdatedAt: UpdatedAt >= CreatedAt; explicitly maintain on writes. LastLoginAt: NULL until first successful login; otherwise >= CreatedAt.
+**Constraints:** Email unique and nonblank; the application must normalize and validate email. Names nonblank; store password hash only. Status: Active, Suspended, Inactive. Default Active. Role must exist. Account deactivation rather than deletion is an application policy. PasswordHash: Nonblank after trimming; store encoded hash only. UpdatedAt: UpdatedAt >= CreatedAt; explicitly maintain on writes. LastLoginAt: NULL until first successful login; otherwise >= CreatedAt.
 
 ### 03. Freelancer (9 attributes)
 
 `Freelancer(PK FreelancerID, FK UQ UserID, ProfessionalTitle ?, Biography ?, YearsOfExperience, PortfolioURL ?, IsAvailable, CreatedAt, UpdatedAt)`
 
-**Constraints:** UserID unique; account must have Freelancer role. YearsOfExperience 0–80 (default 0); IsAvailable defaults true. UpdatedAt: UpdatedAt >= CreatedAt; explicitly maintain on writes.
+**Constraints:** UserID unique; Freelancer role and profile disjointness are application registration rules. Workflow procedures check the applicable role and account status. YearsOfExperience 0–80 (default 0); IsAvailable defaults true. UpdatedAt: UpdatedAt >= CreatedAt; explicitly maintain on writes.
 
 ### 04. Client (9 attributes)
 
 `Client(PK ClientID, FK UQ UserID, ClientType, OrganizationName ?, Industry ?, WebsiteURL ?, Description ?, CreatedAt, UpdatedAt)`
 
-**Constraints:** UserID unique; account must have Client role. ClientType Individual or Organization (default Individual); OrganizationName required and nonblank for Organization. OrganizationName: Nonblank and NOT NULL for Organization; optional for Individual. UpdatedAt: UpdatedAt >= CreatedAt; explicitly maintain on writes.
+**Constraints:** UserID unique; Client role and profile disjointness are application registration rules. Workflow procedures check the applicable role and account status. ClientType Individual or Organization (default Individual); OrganizationName required and nonblank for Organization, optional for Individual. UpdatedAt: UpdatedAt >= CreatedAt; explicitly maintain on writes.
 
 ### 05. AICategory (6 attributes)
 
@@ -144,45 +144,45 @@ Notation: PK = primary key; FK = foreign key; UQ = unique; ? = nullable. All unm
 
 `ProjectStatusHistory(PK HistoryID, FK ProjectID, PreviousStatus ?, NewStatus, FK ChangedByUserID ?, ChangedAt)`
 
-**Constraints:** PreviousStatus nullable only for initial history; both status fields use Project domain; previous and new differ for changes. Insert/update trigger records creation and actual changes; ordinary users cannot edit history. ChangedByUserID may be null for system/unattributed changes.
+**Constraints:** Both status fields use the Project domain; a non-null PreviousStatus must differ from NewStatus. `TR_Project_StatusHistory` records initial events with NULL PreviousStatus and genuine status changes. ChangedByUserID is obtained from SESSION_CONTEXT(N'UserID') and may be NULL for unattributed changes. Protect direct history writes in the application and database permissions; the history trigger does not prevent them.
 
 ### 13. Proposal (10 attributes)
 
 `Proposal(PK ProposalID, FK ProjectID, FK FreelancerID, CoverLetter, ProposedAmount, EstimatedDeliveryDays, Status, SubmittedAt, UpdatedAt, DecisionAt ?)`
 
-**Constraints:** UQ (ProjectID, FreelancerID); UQ (ProposalID, ProjectID, FreelancerID) as composite FK target (redundant superkey, not a minimal candidate key). Filtered unique index on ProjectID where Status = Accepted. CoverLetter nonblank; ProposedAmount and EstimatedDeliveryDays > 0. Status Pending, Accepted, Rejected, Withdrawn (default Pending). Only open posted projects receive proposals; owner decides; acceptance rejects competing pending proposals atomically. DecisionAt: NULL iff Pending; NOT NULL for Accepted, Rejected, Withdrawn; DecisionAt >= SubmittedAt and DecisionAt <= UpdatedAt. UpdatedAt: UpdatedAt >= SubmittedAt; explicitly maintain on writes.
+**Constraints:** UQ (ProjectID, FreelancerID); UQ (ProposalID, ProjectID, FreelancerID) as composite FK target (redundant superkey, not a minimal candidate key). Filtered unique index on ProjectID where Status = Accepted. CoverLetter nonblank; ProposedAmount and EstimatedDeliveryDays > 0. Status Pending, Accepted, Rejected, Withdrawn (default Pending). Proposal submission, rejection and withdrawal require application validation. `usp_AcceptProposal` accepts a Pending proposal for an Open posted project on behalf of its active client owner, checks the active freelancer account, rejects competing pending proposals and creates the assignment atomically. AgreedAmount uses ProposedAmount and DueAt uses the acceptance timestamp plus EstimatedDeliveryDays. DecisionAt: NULL iff Pending; NOT NULL for Accepted, Rejected, Withdrawn; DecisionAt >= SubmittedAt and DecisionAt <= UpdatedAt. UpdatedAt: UpdatedAt >= SubmittedAt; explicitly maintain on writes.
 
 ### 14. ServiceRequest (10 attributes)
 
 `ServiceRequest(PK RequestID, FK ClientID, FK ServiceID, Requirements, RequestedAmount, RequestedDeliveryDays, Status, RequestedAt, UpdatedAt, DecisionAt ?)`
 
-**Constraints:** Requirements nonblank; RequestedAmount and RequestedDeliveryDays > 0; snapshot terms. Status Pending, Accepted, Rejected, Cancelled (default Pending). Listing owner decides; acceptance creates project and assignment atomically. The new Project uses request ClientID, RequestedAmount as Budget, Requirements as Description, listing CategoryID and Title, ProjectType Service and Status Assigned. Capture one UTC creation timestamp and set Deadline to that timestamp plus RequestedDeliveryDays. Assignment uses the listing owner and agreed request terms; acceptance, project and assignment writes commit or roll back together. DecisionAt: NULL iff Pending; NOT NULL for Accepted, Rejected, Cancelled; DecisionAt >= RequestedAt and DecisionAt <= UpdatedAt. UpdatedAt: UpdatedAt >= RequestedAt; explicitly maintain on writes.
+**Constraints:** Requirements nonblank; RequestedAmount and RequestedDeliveryDays > 0; snapshot terms. Status Pending, Accepted, Rejected, Cancelled (default Pending). `usp_AcceptServiceRequest` requires a Pending request, an Active listing and active client/freelancer accounts; only the listing owner may accept. Rejection and cancellation require application validation. Acceptance creates project and assignment atomically. The new Project uses request ClientID, RequestedAmount as Budget, Requirements as Description, listing CategoryID and Title, ProjectType Service and Status Assigned. Capture one UTC creation timestamp and set Deadline to that timestamp plus RequestedDeliveryDays. Assignment uses the listing owner and agreed request terms; acceptance, project and assignment writes commit or roll back together. DecisionAt: NULL iff Pending; NOT NULL for Accepted, Rejected, Cancelled; DecisionAt >= RequestedAt and DecisionAt <= UpdatedAt. UpdatedAt: UpdatedAt >= RequestedAt; explicitly maintain on writes.
 
 ### 15. Assignment (11 attributes)
 
 `Assignment(PK AssignmentID, FK UQ ProjectID, FK FreelancerID, FK ProposalID ?, FK RequestID ?, AgreedAmount, AssignedAt, DueAt, CompletedAt ?, Status, UpdatedAt)`
 
-**Constraints:** ProjectID unique. Filtered unique indexes on ProposalID and RequestID individually where non-null. Exactly one origin non-null (XOR CHECK). Composite FK (ProposalID, ProjectID, FreelancerID) → Proposal (ProposalID, ProjectID, FreelancerID). AgreedAmount > 0; DueAt > AssignedAt. Status Active, Completed, Cancelled (default Active). CompletedAt required on completion. Origin accepted, participants and project type consistent; enforce transactionally. CompletedAt: NOT NULL iff Completed; NULL for Active or Cancelled; CompletedAt >= AssignedAt and CompletedAt <= UpdatedAt. UpdatedAt: UpdatedAt >= AssignedAt; explicitly maintain on writes.
+**Constraints:** ProjectID unique. Filtered unique indexes on ProposalID and RequestID individually where non-null. Exactly one origin non-null (XOR CHECK). Composite FK (ProposalID, ProjectID, FreelancerID) → Proposal (ProposalID, ProjectID, FreelancerID). AgreedAmount > 0; DueAt > AssignedAt. Status Active, Completed, Cancelled (default Active). CompletedAt required on completion. `TR_Assignment_UpdateProjectStatus` validates origin and participant consistency, prevents changes to assignment ownership, origin and AgreedAmount, and synchronizes project status. The acceptance procedures initialize the agreed terms; later direct writes to origin terms must be protected by the application. CompletedAt: NOT NULL iff Completed; NULL for Active or Cancelled; CompletedAt >= AssignedAt and CompletedAt <= UpdatedAt. UpdatedAt: UpdatedAt >= AssignedAt; explicitly maintain on writes.
 
 ### 16. Payment (10 attributes)
 
 `Payment(PK PaymentID, FK AssignmentID, UQ TransactionReference, Amount, PaymentMethod, Status, CreatedAt, PaidAt ?, RefundedAt ?, UpdatedAt)`
 
-**Constraints:** TransactionReference unique; Amount > 0. Status Pending, Completed, Failed, Cancelled, Refunded (default Pending). Approved PaymentMethod domain Card, BankTransfer, DigitalWallet. PaidAt required for completed/refunded; RefundedAt required for refunded; refund not before payment. Full refunds only. Sum of completed payments ≤ AgreedAmount, enforced with concurrency-safe transaction; exclude refunded from net paid. USD simulated payments; no card secrets. Derived commission (A11): Commission is calculated per payment as ROUND(Amount * 0.10, 2), using exact decimal arithmetic; sum the rounded fees for Completed rows. Historical revenue recognizes the same rounded fee at PaidAt for Completed and Refunded rows and reverses it at RefundedAt. Do not subtract refunded rows twice. Aggregate using a widened decimal type. No fee column is stored. PaidAt: NOT NULL for Completed or Refunded; NULL for Pending, Failed, Cancelled; PaidAt >= CreatedAt and PaidAt <= UpdatedAt. RefundedAt: NOT NULL iff Refunded; NULL for Pending, Completed, Failed, Cancelled; RefundedAt >= PaidAt and RefundedAt <= UpdatedAt. TransactionReference: Nonblank after trimming; unique value. UpdatedAt: UpdatedAt >= CreatedAt; explicitly maintain on writes.
+**Constraints:** TransactionReference unique; Amount > 0. Status Pending, Completed, Failed, Cancelled, Refunded (default Pending). Approved PaymentMethod domain Card, BankTransfer, DigitalWallet. PaidAt required for completed/refunded; RefundedAt required for refunded; refund not before payment. Full refunds only: `usp_RefundPayment` requires an active Administrator, a Completed payment and an Active assignment. `TR_Payment_ValidateAmount` prevents overpayment, deletion and edits to original payment details; it also restricts payment status transitions and blocks refunds after assignment closure. Administrator authorization is checked by the procedure, not by the trigger. `usp_RecordPayment` records completed simulated payments for the active client owner and supports retries using the same transaction reference and matching payment details. Exclude refunded payments from retained paid totals. USD simulated payments; no card secrets. Commission is derived in the reporting views as ROUND(Amount * 0.10, 2) per Completed payment, then summed. Freelancer net earnings equal retained paid amount less commission. Refunded rows are excluded from both; do not deduct them twice. Historical revenue trends are not implemented by the current views. No fee column is stored. PaidAt: NOT NULL for Completed or Refunded; NULL for Pending, Failed, Cancelled; PaidAt >= CreatedAt and PaidAt <= UpdatedAt. RefundedAt: NOT NULL iff Refunded; NULL for Pending, Completed, Failed, Cancelled; RefundedAt >= PaidAt and RefundedAt <= UpdatedAt. TransactionReference: Nonblank after trimming; unique value. UpdatedAt: UpdatedAt >= CreatedAt; explicitly maintain on writes.
 
 ### 17. Review (7 attributes)
 
 `Review(PK ReviewID, FK AssignmentID, FK ReviewerUserID, Rating, Comment ?, CreatedAt, UpdatedAt)`
 
-**Constraints:** UQ (AssignmentID, ReviewerUserID); Rating 1–5. Completed assignment only; reviewer must be one of its two participants, giving maximum two reviews. Reviewee derived as other participant, not stored. UpdatedAt: UpdatedAt >= CreatedAt; explicitly maintain on writes.
+**Constraints:** UQ (AssignmentID, ReviewerUserID); Rating 1–5. `TR_Review_ValidateEligibility` checks completed assignment status and participant eligibility on insert and update. Together with the unique reviewer/assignment pair, this permits at most two reviews when participants remain consistent. The application must verify the authenticated reviewer and prevent backdated reviews. Reviewee derived as other participant, not stored. UpdatedAt: UpdatedAt >= CreatedAt; explicitly maintain on writes.
 
 ### 18. Dispute (11 attributes)
 
 `Dispute(PK DisputeID, FK AssignmentID, FK RaisedByUserID, FK HandledByUserID ?, Subject, Description, Status, ResolutionNotes ?, CreatedAt, UpdatedAt, ResolvedAt ?)`
 
-**Constraints:** Subject and Description nonblank. Status Open, UnderReview, Resolved, Rejected (default Open). RaisedByUserID must be assignment participant; optional handler must be administrator. Terminal status requires resolution notes and ResolvedAt. ResolvedAt: NOT NULL for Resolved or Rejected; NULL for Open or UnderReview; ResolvedAt >= CreatedAt and ResolvedAt <= UpdatedAt. ResolutionNotes: Nonblank and NOT NULL for Resolved or Rejected; optional otherwise. UpdatedAt: UpdatedAt >= CreatedAt; explicitly maintain on writes.
+**Constraints:** Subject and Description nonblank. Status Open, UnderReview, Resolved, Rejected (default Open). RaisedByUserID must be an assignment participant and any handler must be an administrator. These are application validation rules; the FK constraints establish account existence only. Terminal status requires resolution notes and ResolvedAt. ResolvedAt: NOT NULL for Resolved or Rejected; NULL for Open or UnderReview; ResolvedAt >= CreatedAt and ResolvedAt <= UpdatedAt. ResolutionNotes: Nonblank and NOT NULL for Resolved or Rejected; optional otherwise. UpdatedAt: UpdatedAt >= CreatedAt; explicitly maintain on writes.
 
-## 9. Validation against Revision 4
+## 9. Validation against the implemented database
 
 | Check | Result |
 |---|---|
@@ -191,8 +191,10 @@ Notation: PK = primary key; FK = foreign key; UQ = unique; ? = nullable. All unm
 | Relationship endpoints and crow’s-foot markers | PASS — 29, exact match |
 | FK register child columns | PASS — all listed columns exist and carry FK tags |
 | RevieweeUserID | Absent as approved |
-| Composite and filtered uniqueness | Documented from Revision 4 |
-| SQL enforcement / 3NF | Not yet tested or proven |
+| Composite and filtered uniqueness | Implemented in DDL |
+| SQL structure | 18 PKs, 11 UNIQUE constraints, 29 FKs, 71 CHECK constraints, 48 DEFAULT constraints, 3 filtered unique indexes and 17 supporting indexes |
+| Normalization | 3NF under the documented functional dependencies; see `normalization.md` |
+| Installation verification | 44/44 audit checks passed in the clean installation test; 430 application records including 72 history events |
 
 | Relation | Attributes |
 |---|---:|
@@ -216,23 +218,40 @@ Notation: PK = primary key; FK = foreign key; UQ = unique; ? = nullable. All unm
 | Dispute | 11 |
 | **Total** | **149** |
 
-### Review gates before implementation
+### Implemented database objects
 
-- Payment methods and per-payment commission rounding confirmed; see data_dictionary.xlsx for proposed implementation details.
-- See normalization.md for candidate keys, conditional dependencies and the controlled redundancy assessment. Architecture retained; SQL enforcement remains untested.
-- Timestamp conditions are synchronized with the dictionary; lifecycle, role changes and history attribution require SQL implementation and testing.
-- Repository snapshot README does not list SQL filenames; use agreed names below and reconcile with current local README. The snapshot also describes multi-package gigs, while Revision 4 specifies single-price services; Flask integration must reconcile this.
-- Review academic AI-use rules and declare assistance as required.
+| Object | Purpose |
+|---|---|
+| `TR_Project_StatusHistory` | Record initial project status and subsequent changes. |
+| `TR_Assignment_UpdateProjectStatus` | Validate assignments and synchronize project status. |
+| `TR_Payment_ValidateAmount` | Protect payment records, validate transitions and prevent overpayment. |
+| `TR_Review_ValidateEligibility` | Restrict reviews to completed assignments and their participants. |
+| `fn_CalculateTotalPaid` | Sum Completed payments; return NULL for an unknown assignment. |
+| `fn_CalculateOutstandingBalance` | Return agreed amount less retained paid amount for Active assignments, zero for Completed or Cancelled assignments and NULL for an unknown assignment. |
+| `fn_CalculateFreelancerRating` | Average client ratings of completed assignments; return NULL if unrated. |
+| `vw_ProjectPaymentSummary` | Project financial totals, commission, net earnings and progress. |
+| `vw_PlatformAnalytics` | Platform-wide counts and current financial totals. |
+| `vw_FreelancerProjectSummary` | Freelancer activity, project outcomes, earnings and ratings. |
+| `vw_ClientProjectSummary` | Client project activity, service requests, spending and progress. |
+| `usp_AcceptProposal` | Accept a proposal and create its assignment in one transaction. |
+| `usp_AcceptServiceRequest` | Accept a request and create its project and assignment in one transaction. |
+| `usp_RecordPayment` | Record simulated payments with transaction-reference retry protection. |
+| `usp_UpdateProjectStatus` | Apply authorized lifecycle transitions and coordinate closure. |
+| `usp_FindMatchingFreelancers` | Rank available, active freelancers who meet mandatory skill proficiency for an Open posted project. |
+| `usp_RefundPayment` | Record a full simulated refund by an active administrator while the assignment is Active. |
 
-### Planned repository files
+### Repository files
 
-Save this draft as `docs/relational_schema.md`. Companion: `docs/normalization.md`. Next: `docs/data_dictionary.xlsx`. After approval only: `database/ddl_create_tables.sql`, `database/dml_sample_data.sql`, `database/triggers_functions.sql`, `database/views_procedures.sql`, `database/full_database_script.sql`.
+- `docs/AIFreelance_EERD.drawio` — logical EER diagram and relationship register.
+- `docs/normalization.md` — normalization analysis and functional dependencies.
+- `docs/data_dictionary.xlsx` — physical column types, defaults, constraints and descriptions.
+- `database/ddl_create_tables.sql` — table definitions and indexes.
+- `database/triggers_functions.sql` — triggers and user-defined functions.
+- `database/views_procedures.sql` — views and stored procedures.
+- `database/dml_sample_data.sql` — permanent demonstration records.
+- `database/full_database_script.sql` — consolidated installation and verification.
+- `database/reset_database.sql` — guarded reset of the disposable `AIFreelanceDB_Test` database only.
 
-**No database architecture changes or SQL implementation performed.**
+### Application integration boundaries
 
-### Dictionary review note
-Revision 4 and the mapping mark Role.Description nullable, consistent with the preliminary attribute discussion. Data types and lengths are carried forward from the design discussion, not encoded in the EER.
-
-### Final audit clarification
-
-All conditional timestamp checks must explicitly test IS NULL / IS NOT NULL; SQL Server CHECK permits UNKNOWN. Use the same UTC timestamp for related writes. The dictionary is authoritative for physical types and defaults; these are not specified by the logical diagram. No SQL has been executed. Protect payment and origin terms against inconsistent later edits.
+The SQL implementation supports both client-posted projects and single-price service requests. Flask integration must use authenticated account IDs for procedure calls, validate registration, proposal submission and dispute operations, and restrict direct writes that could bypass workflow or history protection. Procedure role checks do not authenticate the caller independently. The current reporting views provide snapshot totals; historical project and revenue trend reporting remains a separate application/reporting task. The demonstration uses simulated USD payments and does not transfer real money.
