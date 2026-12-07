@@ -133,8 +133,10 @@ def register_user(
             raise db.DatabaseError("Account role is not configured in the database.")
         role_id = role_row[0]
 
-        cursor.execute(
+        user_id = db.fetch_scalar(
+            cursor,
             """
+            SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             INSERT INTO dbo.UserAccount (
                 RoleID,
@@ -160,7 +162,6 @@ def register_user(
             clean_phone,
             clean_country,
         )
-        user_id = cursor.fetchone()[0]
 
         if role_name == "Freelancer":
             cursor.execute(

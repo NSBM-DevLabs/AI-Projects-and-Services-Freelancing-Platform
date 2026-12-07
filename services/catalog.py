@@ -140,8 +140,10 @@ def create_service(freelancer_id, category_id, title, description, price, delive
         if cursor.fetchone() is None:
             raise db.DatabaseError("Selected AI category is not active.")
 
-        cursor.execute(
+        return db.fetch_scalar(
+            cursor,
             """
+            SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             INSERT INTO dbo.AIService (
                 FreelancerID,
@@ -166,7 +168,6 @@ def create_service(freelancer_id, category_id, title, description, price, delive
             delivery_days,
             clean_image,
         )
-        return cursor.fetchone()[0]
 
     return db.run_transaction(insert_service)
 
@@ -267,8 +268,10 @@ def create_service_request(client_id, service_id, requirements, requested_amount
         if service_row[0] != "Active" or service_row[1] != "Active":
             raise db.DatabaseError("This service is not currently accepting requests.")
 
-        cursor.execute(
+        return db.fetch_scalar(
+            cursor,
             """
+            SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             INSERT INTO dbo.ServiceRequest (
                 ClientID,
@@ -290,7 +293,6 @@ def create_service_request(client_id, service_id, requirements, requested_amount
             requested_amount,
             requested_delivery_days,
         )
-        return cursor.fetchone()[0]
 
     return db.run_transaction(insert_request)
 
@@ -378,8 +380,10 @@ def accept_service_request(request_id, freelancer_user_id):
 def reject_service_request(request_id, freelancer_id):
     """Reject a pending service request owned by the freelancer."""
     def run_reject(cursor):
-        cursor.execute(
+        updated = db.fetch_scalar(
+            cursor,
             """
+            SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             UPDATE sr
             SET
@@ -392,11 +396,12 @@ def reject_service_request(request_id, freelancer_id):
             WHERE sr.RequestID = ?
                 AND s.FreelancerID = ?
                 AND sr.Status = 'Pending';
+            SELECT @@ROWCOUNT;
             """,
             request_id,
             freelancer_id,
         )
-        if cursor.rowcount == 0:
+        if not updated:
             raise db.DatabaseError("Only pending requests for your services can be rejected.")
 
     db.run_transaction(run_reject)
@@ -405,8 +410,10 @@ def reject_service_request(request_id, freelancer_id):
 def cancel_service_request(request_id, client_id):
     """Cancel a pending service request created by the client."""
     def run_cancel(cursor):
-        cursor.execute(
+        updated = db.fetch_scalar(
+            cursor,
             """
+            SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             UPDATE dbo.ServiceRequest
             SET
@@ -416,11 +423,12 @@ def cancel_service_request(request_id, client_id):
             WHERE RequestID = ?
                 AND ClientID = ?
                 AND Status = 'Pending';
+            SELECT @@ROWCOUNT;
             """,
             request_id,
             client_id,
         )
-        if cursor.rowcount == 0:
+        if not updated:
             raise db.DatabaseError("Only your pending service requests can be cancelled.")
 
     db.run_transaction(run_cancel)

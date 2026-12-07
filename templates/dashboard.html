@@ -147,9 +147,9 @@
                     <h3><a href="{{ url_for('project_detail', project_id=project.ProjectID) }}">{{ project.Title or project.ProjectTitle }}</a></h3>
                     <p class="muted">
                         {{ project.ProjectType }} · {{ project.CategoryName }} ·
-                        {% if project.FreelancerName %}
+                        {% if project.AssignmentID %}
                             Freelancer: {{ project.FreelancerName }} ·
-                            Paid USD {{ "%.2f"|format(project.TotalPaid) }} / USD {{ "%.2f"|format(project.AgreedAmount) }}
+                            Paid USD {{ "%.2f"|format(project.TotalPaid or 0) }} / USD {{ "%.2f"|format(project.AgreedAmount or 0) }}
                         {% else %}
                             Budget USD {{ "%.2f"|format(project.Budget) }} · {{ project.PendingProposals }} pending proposals
                         {% endif %}

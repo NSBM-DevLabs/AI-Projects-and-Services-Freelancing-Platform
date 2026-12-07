@@ -223,7 +223,9 @@ def list_disputes():
             d.CreatedAt,
             d.ResolvedAt,
             CONCAT(ru.FirstName, N' ', ru.LastName) AS RaisedByName,
-            CONCAT(hu.FirstName, N' ', hu.LastName) AS HandledByName
+            CASE
+                WHEN hu.UserID IS NOT NULL THEN CONCAT(hu.FirstName, N' ', hu.LastName)
+            END AS HandledByName
         FROM dbo.Dispute AS d
         INNER JOIN dbo.Assignment AS a
             ON a.AssignmentID = d.AssignmentID
@@ -254,8 +256,10 @@ def update_dispute(dispute_id, admin_user_id, new_status, resolution_notes=None)
         raise ValueError("Resolution notes are required when resolving or rejecting a dispute.")
 
     def save_dispute(cursor):
-        cursor.execute(
+        updated = db.fetch_scalar(
+            cursor,
             """
+            SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             UPDATE dbo.Dispute
             SET
@@ -272,6 +276,7 @@ def update_dispute(dispute_id, admin_user_id, new_status, resolution_notes=None)
                 END
             WHERE DisputeID = ?
                 AND Status IN ('Open', 'UnderReview');
+            SELECT @@ROWCOUNT;
             """,
             new_status,
             admin_user_id,
@@ -280,7 +285,7 @@ def update_dispute(dispute_id, admin_user_id, new_status, resolution_notes=None)
             new_status,
             dispute_id,
         )
-        if cursor.rowcount == 0:
+        if not updated:
             raise db.DatabaseError("Only open or under-review disputes can be updated.")
 
     db.run_transaction(save_dispute)

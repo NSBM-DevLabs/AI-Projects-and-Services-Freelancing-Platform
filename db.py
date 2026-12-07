@@ -1,8 +1,11 @@
 from contextlib import closing
+import logging
 import os
 import re
 
 from flask import g
+
+logger = logging.getLogger(__name__)
 
 try:
     import pyodbc
@@ -41,6 +44,7 @@ def extract_sql_error_message(exc):
     if pyodbc is not None and isinstance(exc, (pyodbc.OperationalError, pyodbc.InterfaceError)):
         return "Database connection is unavailable. Please try again shortly."
 
+    logger.warning("Unmapped database error: %s", raw)
     return "Unable to complete the database operation."
 
 
@@ -204,6 +208,16 @@ def fetch_proc_one(cursor, sql, *params):
     """Execute a stored procedure and return one row dict from its result set."""
     rows = fetch_proc_all(cursor, sql, *params)
     return rows[0] if rows else None
+
+
+def fetch_scalar(cursor, sql, *params):
+    """Execute a batch (such as INSERT + SCOPE_IDENTITY) and return its scalar value."""
+    cursor.execute(sql, *params)
+    while cursor.description is None:
+        if not cursor.nextset():
+            return None
+    row = cursor.fetchone()
+    return row[0] if row is not None else None
 
 
 def run_transaction(callback, session_user_id=None):
