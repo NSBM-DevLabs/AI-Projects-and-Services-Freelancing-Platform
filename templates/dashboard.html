@@ -1,80 +1,193 @@
 {% extends "base.html" %}
-{% block title %}Dashboard{% endblock %}
+{% block title %}Dashboard · AI Projects and Services{% endblock %}
 {% block content %}
 <section class="stack">
-    <header>
-        <h1>{{ "Freelancer dashboard" if current_user.role == "freelancer" else "Client dashboard" }}</h1>
-        {% if current_user.role == "freelancer" %}
+    <header class="page-heading">
+        <h1>{{ "Freelancer dashboard" if current_user.RoleName == "Freelancer" else "Client dashboard" }}</h1>
+        <p class="muted">Signed in as {{ current_user.FullName }} ({{ current_user.Email }})</p>
         <div class="actions">
-            <a href="{{ url_for('new_gig') }}" class="button">Publish a gig</a>
-            <a href="{{ url_for('edit_profile') }}">Edit profile</a>
+            {% if current_user.RoleName == "Freelancer" %}
+                <a href="{{ url_for('new_service') }}" class="button">Publish AI service</a>
+                <a href="{{ url_for('projects') }}" class="button button-secondary">Browse open projects</a>
+                <a href="{{ url_for('edit_profile') }}">Edit profile &amp; skills</a>
+                <a href="{{ url_for('public_profile', freelancer_id=current_user.FreelancerID) }}">Public profile</a>
+            {% else %}
+                <a href="{{ url_for('new_project') }}" class="button">Post a project</a>
+                <a href="{{ url_for('services') }}" class="button button-secondary">Browse AI services</a>
+                <a href="{{ url_for('edit_profile') }}">Edit profile</a>
+            {% endif %}
+        </div>
+    </header>
+
+    {% if current_user.RoleName == "Freelancer" %}
+    <section class="panel stack">
+        <h2>Your AI services</h2>
+        {% if owned_services %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Service</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Delivery</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for svc in owned_services %}
+                    <tr>
+                        <td><a href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
+                        <td>{{ svc.CategoryName }}</td>
+                        <td>USD {{ "%.2f"|format(svc.Price) }}</td>
+                        <td>{{ svc.DeliveryDays }}d</td>
+                        <td><span class="badge">{{ svc.Status }}</span></td>
+                        <td class="actions">
+                            <a href="{{ url_for('edit_service', service_id=svc.ServiceID) }}">Edit</a>
+                            <form method="post" action="{{ url_for('toggle_service_status', service_id=svc.ServiceID) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                {% if svc.Status == 'Active' %}
+                                <button type="submit" class="text-button" name="status" value="Inactive">Pause</button>
+                                {% else %}
+                                <button type="submit" class="text-button" name="status" value="Active">Activate</button>
+                                {% endif %}
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
         {% else %}
-        <a href="{{ url_for('gigs') }}" class="button">Browse gigs</a>
-        {% endif %}
-    </header>
-    {% if current_user.role == "freelancer" %}
-    <section aria-labelledby="gigs-heading" class="stack">
-        <h2 id="gigs-heading">Your gigs</h2>
-        {% if owned_gigs %}
-        <ul>
-            {% for gig in owned_gigs %}
-            <li><a href="{{ url_for('gig_detail', gig_id=gig.id) }}">{{ gig.title }}</a></li>
-            {% endfor %}
-        </ul>
-        {% else %}
-        <p class="muted">Your gigs will appear here after you publish them.</p>
+        <p class="muted">You have not published any AI services yet.</p>
         {% endif %}
     </section>
-    {% endif %}
-    <section aria-labelledby="requests-heading" class="stack">
-        <h2 id="requests-heading">{{ "Incoming requests" if current_user.role == "freelancer" else "Your requests" }}</h2>
+
+    <section class="stack">
+        <h2>Incoming service requests</h2>
         {% for item in requests %}
         <article class="panel stack">
-            <header>
-                <h3>{{ item.gig_title }}</h3>
-                <p>{{ item.package_name }} · USD {{ "%.2f"|format(item.price) }} · {{ item.delivery_days }} {{ 'day' if item.delivery_days == 1 else 'days' }}</p>
-                <p>{{ "From " ~ item.client_name if current_user.role == "freelancer" else "Sent to " ~ item.freelancer_name }} · <strong>{{ item.status|capitalize }}</strong></p>
-            </header>
-            <div>
-                <h4>Client brief</h4>
-                <p class="preserve-lines">{{ item.brief }}</p>
+            <div class="gig-card-meta">
+                <div>
+                    <h3>{{ item.ServiceTitle }}</h3>
+                    <p class="muted">From {{ item.OrganizationName or item.ClientName }} · USD {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
+                </div>
+                <span class="badge">{{ item.Status }}</span>
             </div>
-            {% if item.reply %}
-            <div>
-                <h4>Freelancer reply</h4>
-                <p class="preserve-lines">{{ item.reply }}</p>
+            <p class="preserve-lines">{{ item.Requirements }}</p>
+            {% if item.Status == 'Pending' %}
+            <div class="actions">
+                <form method="post" action="{{ url_for('accept_request', request_id=item.RequestID) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="button">Accept request</button>
+                </form>
+                <form method="post" action="{{ url_for('reject_request', request_id=item.RequestID) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="button button-secondary">Reject</button>
+                </form>
             </div>
+            {% elif item.ProjectID %}
+            <div><a href="{{ url_for('project_detail', project_id=item.ProjectID) }}">Open project workspace →</a></div>
             {% endif %}
-            {% if current_user.role == "freelancer" and item.status == "pending" %}
-            <form method="post" action="{{ url_for('respond', request_id=item.id) }}" class="stack">
+        </article>
+        {% else %}
+        <p class="panel muted">No service requests received yet.</p>
+        {% endfor %}
+    </section>
+
+    <section class="stack">
+        <h2>Your submitted proposals</h2>
+        {% for prop in proposals %}
+        <article class="panel stack">
+            <div class="gig-card-meta">
+                <div>
+                    <h3><a href="{{ url_for('project_detail', project_id=prop.ProjectID) }}">{{ prop.ProjectTitle }}</a></h3>
+                    <p class="muted">Client: {{ prop.ClientName }} · Bid USD {{ "%.2f"|format(prop.ProposedAmount) }} · {{ prop.EstimatedDeliveryDays }} days</p>
+                </div>
+                <span class="badge">{{ prop.Status }}</span>
+            </div>
+            {% if prop.Status == 'Pending' %}
+            <form method="post" action="{{ url_for('withdraw_proposal', proposal_id=prop.ProposalID) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="field">
-                    <label for="reply-{{ item.id }}">Reply (optional)</label>
-                    <textarea id="reply-{{ item.id }}" name="reply" rows="3" maxlength="1000"></textarea>
-                </div>
-                <div class="actions">
-                    <button type="submit" class="button" name="decision" value="accepted">Accept request</button>
-                    <button type="submit" class="button button-secondary" name="decision" value="declined">Decline request</button>
-                </div>
+                <input type="hidden" name="project_id" value="{{ prop.ProjectID }}">
+                <button type="submit" class="button button-secondary">Withdraw proposal</button>
             </form>
             {% endif %}
         </article>
         {% else %}
-        <p class="muted">You have no requests yet.</p>
+        <p class="panel muted">You have not submitted any project proposals yet.</p>
         {% endfor %}
     </section>
-    <section aria-labelledby="projects-heading" class="stack">
-        <h2 id="projects-heading">Your projects</h2>
-        {% for project in projects %}
-        <article class="panel">
-            <h3>{{ project.gig_title }}</h3>
-            <p>Client: {{ project.client_name }} · Freelancer: {{ project.freelancer_name }}</p>
-            <p><strong>{{ project.status|capitalize }}</strong></p>
+
+    <section class="stack">
+        <h2>Assigned projects</h2>
+        {% for item in assignments %}
+        <article class="panel stack">
+            <div class="gig-card-meta">
+                <div>
+                    <h3><a href="{{ url_for('project_detail', project_id=item.ProjectID) }}">{{ item.ProjectTitle }}</a></h3>
+                    <p class="muted">{{ item.ProjectType }} · Client: {{ item.OrganizationName or item.ClientName }} · Agreed USD {{ "%.2f"|format(item.AgreedAmount) }} · Paid USD {{ "%.2f"|format(item.TotalPaid) }}</p>
+                </div>
+                <span class="badge">{{ item.ProjectStatus }}</span>
+            </div>
         </article>
         {% else %}
-        <p class="muted">Projects appear here when a request is accepted.</p>
+        <p class="panel muted">Assigned projects appear here once a proposal or service request is accepted.</p>
         {% endfor %}
     </section>
+
+    {% else %}
+    <section class="stack">
+        <h2>Your projects</h2>
+        {% for project in projects %}
+        <article class="panel stack">
+            <div class="gig-card-meta">
+                <div>
+                    <h3><a href="{{ url_for('project_detail', project_id=project.ProjectID) }}">{{ project.Title or project.ProjectTitle }}</a></h3>
+                    <p class="muted">
+                        {{ project.ProjectType }} · {{ project.CategoryName }} ·
+                        {% if project.FreelancerName %}
+                            Freelancer: {{ project.FreelancerName }} ·
+                            Paid USD {{ "%.2f"|format(project.TotalPaid) }} / USD {{ "%.2f"|format(project.AgreedAmount) }}
+                        {% else %}
+                            Budget USD {{ "%.2f"|format(project.Budget) }} · {{ project.PendingProposals }} pending proposals
+                        {% endif %}
+                    </p>
+                </div>
+                <span class="badge">{{ project.ProjectStatus }}</span>
+            </div>
+        </article>
+        {% else %}
+        <p class="panel muted">You have no projects yet. Post a project or request an AI service to begin.</p>
+        {% endfor %}
+    </section>
+
+    <section class="stack">
+        <h2>Your service requests</h2>
+        {% for item in requests %}
+        <article class="panel stack">
+            <div class="gig-card-meta">
+                <div>
+                    <h3><a href="{{ url_for('service_detail', service_id=item.ServiceID) }}">{{ item.ServiceTitle }}</a></h3>
+                    <p class="muted">Freelancer: {{ item.FreelancerName }} · USD {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
+                </div>
+                <span class="badge">{{ item.Status }}</span>
+            </div>
+            <p class="preserve-lines">{{ item.Requirements }}</p>
+            {% if item.Status == 'Pending' %}
+            <form method="post" action="{{ url_for('cancel_request', request_id=item.RequestID) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="button button-secondary">Cancel request</button>
+            </form>
+            {% elif item.ProjectID %}
+            <div><a href="{{ url_for('project_detail', project_id=item.ProjectID) }}">Open project workspace →</a></div>
+            {% endif %}
+        </article>
+        {% else %}
+        <p class="panel muted">You have not sent any service requests yet.</p>
+        {% endfor %}
+    </section>
+    {% endif %}
 </section>
 {% endblock %}

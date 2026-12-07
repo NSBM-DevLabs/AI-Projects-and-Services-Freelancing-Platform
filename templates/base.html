@@ -13,21 +13,37 @@
         <div class="container site-bar">
             <a class="brand" href="{{ url_for('home') }}">AI Projects &amp; Services</a>
             <nav class="site-nav" aria-label="Main navigation">
-                <a href="{{ url_for('gigs') }}">Browse gigs</a>
+                <a href="{{ url_for('services') }}">Browse services</a>
+                <a href="{{ url_for('projects') }}">Browse projects</a>
                 {% if current_user %}
-                    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+                    {% if current_user.RoleName == 'Freelancer' %}
+                        <a href="{{ url_for('new_service') }}">Publish service</a>
+                        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+                    {% elif current_user.RoleName == 'Client' %}
+                        <a href="{{ url_for('new_project') }}">Post project</a>
+                        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+                    {% elif current_user.RoleName == 'Administrator' %}
+                        <a href="{{ url_for('admin_dashboard') }}">Admin</a>
+                        <a href="{{ url_for('manager_dashboard') }}">Analytics</a>
+                    {% elif current_user.RoleName == 'Manager' %}
+                        <a href="{{ url_for('manager_dashboard') }}">Reports</a>
+                    {% endif %}
                     <form action="{{ url_for('logout') }}" method="post">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="text-button">Log out</button>
                     </form>
                 {% else %}
                     <a href="{{ url_for('login') }}">Log in</a>
+                    <a href="{{ url_for('signup', role='client') }}">Sign up as Client</a>
                     <a class="button button-secondary" href="{{ url_for('signup', role='freelancer') }}">Become a Freelancer</a>
                 {% endif %}
             </nav>
         </div>
     </header>
     <main id="content" class="container">
+        {% if db_unavailable %}
+            <p class="flash flash-error" role="status">{{ db_unavailable }}</p>
+        {% endif %}
         {% for category, message in get_flashed_messages(with_categories=true) %}
             <p class="flash flash-{{ category }}" role="status">{{ message }}</p>
         {% endfor %}

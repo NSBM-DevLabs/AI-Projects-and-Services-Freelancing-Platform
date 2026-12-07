@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% set editing = service is not none %}
+{% block title %}{{ "Edit service" if editing else "Publish AI service" }}{% endblock %}
+{% block content %}
+<section class="form-panel stack">
+    <header>
+        <h1>{{ "Edit AI service" if editing else "Publish an AI service" }}</h1>
+        <p class="muted">Set one clear price and delivery duration for clients to request.</p>
+    </header>
+    <form method="post" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+            <label for="title">Service title</label>
+            <input id="title" name="title" maxlength="200" required value="{{ request.form.get('title', service.Title if editing else '') }}">
+        </div>
+        <div class="field">
+            <label for="category_id">AI category</label>
+            {% set current_cat = request.form.get('category_id', service.CategoryID|string if editing else '') %}
+            <select id="category_id" name="category_id" required>
+                <option value="">Choose a category</option>
+                {% for cat in categories %}
+                <option value="{{ cat.CategoryID }}" {% if current_cat == cat.CategoryID|string %}selected{% endif %}>{{ cat.CategoryName }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="split-fields">
+            <div class="field">
+                <label for="price">Price (USD)</label>
+                <input id="price" name="price" type="number" min="0.01" max="9999999.99" step="0.01" required value="{{ request.form.get('price', '%.2f'|format(service.Price) if editing else '') }}">
+            </div>
+            <div class="field">
+                <label for="delivery_days">Delivery time (days)</label>
+                <input id="delivery_days" name="delivery_days" type="number" min="1" max="365" step="1" required value="{{ request.form.get('delivery_days', service.DeliveryDays if editing else '') }}">
+            </div>
+        </div>
+        <div class="field">
+            <label for="description">Service description</label>
+            <textarea id="description" name="description" rows="6" maxlength="4000" required>{{ request.form.get('description', service.Description if editing else '') }}</textarea>
+        </div>
+        <div class="field">
+            <label for="image_url">Cover image URL (optional)</label>
+            <input id="image_url" name="image_url" maxlength="500" value="{{ request.form.get('image_url', service.ImageURL or '' if editing else '') }}">
+        </div>
+        <div class="actions">
+            <button class="button" type="submit">{{ "Save changes" if editing else "Publish service" }}</button>
+            <a href="{{ url_for('dashboard') }}">Back to dashboard</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

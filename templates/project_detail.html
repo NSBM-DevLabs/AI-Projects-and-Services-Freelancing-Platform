@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+{% block title %}{{ project.Title }} · AI Projects and Services{% endblock %}
+{% block content %}
+<div class="stack">
+    <header class="page-heading gig-heading">
+        <a class="back-link" href="{{ url_for('projects') }}">← Open projects</a>
+        <div class="actions">
+            <span class="category">{{ project.CategoryName }}</span>
+            <span class="badge">{{ project.ProjectType }}</span>
+            <span class="badge">{{ project.Status }}</span>
+        </div>
+        <h1>{{ project.Title }}</h1>
+        <p class="muted">
+            Client: {{ project.OrganizationName or project.ClientName }} ·
+            Budget: USD {{ "%.2f"|format(project.Budget) }} ·
+            Deadline: {{ project.Deadline.strftime('%Y-%m-%d %H:%M') if project.Deadline else '' }} UTC
+        </p>
+        <p class="preserve-lines">{{ project.Description }}</p>
+    </header>
+
+    {% if requirements %}
+    <section class="panel stack">
+        <h2>Project requirements</h2>
+        {% for req in requirements %}
+        <div>
+            <p><strong>{{ req.RequirementTitle }}</strong> <span class="badge {{ '' if req.IsMandatory else 'badge-muted' }}">{{ "Mandatory" if req.IsMandatory else "Optional" }}</span></p>
+            <p class="muted preserve-lines">{{ req.Description }}</p>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if required_skills %}
+    <section class="panel stack">
+        <h2>Required AI skills</h2>
+        <div class="actions">
+            {% for sk in required_skills %}
+            <span class="badge {{ '' if sk.IsMandatory else 'badge-muted' }}">
+                {{ sk.SkillName }} · min {{ sk.MinimumProficiency }} ({{ "Required" if sk.IsMandatory else "Preferred" }})
+            </span>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if project.AssignmentID %}
+    <section class="panel stack">
+        <h2>Assignment &amp; workflow</h2>
+        <p>
+            Assigned freelancer:
+            <a href="{{ url_for('public_profile', freelancer_id=project.FreelancerID) }}">{{ project.FreelancerName }}</a> ·
+            Agreed amount: <strong>USD {{ "%.2f"|format(project.AgreedAmount) }}</strong> ·
+            Assignment status: <strong>{{ project.AssignmentStatus }}</strong> ·
+            Due: {{ project.DueAt.strftime('%Y-%m-%d %H:%M') if project.DueAt else '' }} UTC
+        </p>
+        {% if payment_summary and payment_summary.StageProgressPercent is not none %}
+        <div>
+            <p class="muted">Stage progress: {{ payment_summary.StageProgressPercent }}%</p>
+            <div class="progress-track"><div class="progress-fill" style="width: {{ payment_summary.StageProgressPercent }}%;"></div></div>
+        </div>
+        {% endif %}
+
+        <div class="actions">
+            {% if is_assigned_freelancer and project.Status == 'Assigned' %}
+            <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button" type="submit" name="new_status" value="InProgress">Start work</button>
+            </form>
+            {% endif %}
+            {% if is_assigned_freelancer and project.Status == 'InProgress' %}
+            <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button" type="submit" name="new_status" value="Submitted">Submit work for review</button>
+            </form>
+            {% endif %}
+            {% if is_owner_client and project.Status == 'Submitted' %}
+            <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button" type="submit" name="new_status" value="Completed">Approve &amp; complete</button>
+            </form>
+            <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button button-secondary" type="submit" name="new_status" value="InProgress">Request revisions</button>
+            </form>
+            {% endif %}
+            {% if is_owner_client and project.Status in ('Assigned', 'InProgress', 'Submitted') %}
+            <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button button-secondary" type="submit" name="new_status" value="Cancelled">Cancel project</button>
+            </form>
+            {% endif %}
+        </div>
+    </section>
+    {% elif is_owner_client and project.Status == 'Open' %}
+    <section class="panel stack">
+        <div class="actions">
+            <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button button-secondary" type="submit" name="new_status" value="Cancelled">Cancel open project</button>
+            </form>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if project.ProjectType == 'Posted' and project.Status == 'Open' %}
+        {% if not current_user %}
+        <section class="panel stack">
+            <h2>Want to bid on this project?</h2>
+            <p class="muted">Log in as a freelancer to submit a proposal.</p>
+            <div><a class="button" href="{{ url_for('login', next=url_for('project_detail', project_id=project.ProjectID)) }}">Log in to submit proposal</a></div>
+        </section>
+        {% elif current_user.RoleName == 'Freelancer' %}
+        <section class="panel stack">
+            <h2>Your proposal</h2>
+            {% if my_proposal %}
+            <p>
+                Proposed: <strong>USD {{ "%.2f"|format(my_proposal.ProposedAmount) }}</strong> ·
+                {{ my_proposal.EstimatedDeliveryDays }} days ·
+                Status: <strong>{{ my_proposal.Status }}</strong>
+            </p>
+            <p class="preserve-lines">{{ my_proposal.CoverLetter }}</p>
+            {% if my_proposal.Status == 'Pending' %}
+            <form method="post" action="{{ url_for('withdraw_proposal', proposal_id=my_proposal.ProposalID) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="project_id" value="{{ project.ProjectID }}">
+                <button type="submit" class="button button-secondary">Withdraw proposal</button>
+            </form>
+            {% endif %}
+            {% else %}
+            <form method="post" action="{{ url_for('submit_proposal', project_id=project.ProjectID) }}" class="stack">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="split-fields">
+                    <div class="field">
+                        <label for="proposed_amount">Bid amount (USD)</label>
+                        <input id="proposed_amount" name="proposed_amount" type="number" min="0.01" step="0.01" required value="{{ '%.2f'|format(project.Budget) }}">
+                    </div>
+                    <div class="field">
+                        <label for="estimated_delivery_days">Estimated delivery (days)</label>
+                        <input id="estimated_delivery_days" name="estimated_delivery_days" type="number" min="1" max="365" step="1" required value="7">
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="cover_letter">Cover letter / technical approach</label>
+                    <textarea id="cover_letter" name="cover_letter" rows="4" maxlength="4000" required></textarea>
+                </div>
+                <div><button class="button" type="submit">Submit proposal</button></div>
+            </form>
+            {% endif %}
+        </section>
+        {% endif %}
+    {% endif %}
+
+    {% if (is_owner_client or is_staff) and project.ProjectType == 'Posted' %}
+    <section class="panel stack">
+        <h2>Proposals ({{ proposals|length }})</h2>
+        {% for prop in proposals %}
+        <article class="panel stack">
+            <div class="gig-card-meta">
+                <div>
+                    <strong><a href="{{ url_for('public_profile', freelancer_id=prop.FreelancerID) }}">{{ prop.FreelancerName }}</a></strong>
+                    {% if prop.ProfessionalTitle %} · <span class="muted">{{ prop.ProfessionalTitle }}</span>{% endif %}
+                    {% if prop.AverageRating is not none %} · ★ {{ "%.2f"|format(prop.AverageRating) }}{% endif %}
+                </div>
+                <span><strong>USD {{ "%.2f"|format(prop.ProposedAmount) }}</strong> · {{ prop.EstimatedDeliveryDays }} days · <strong>{{ prop.Status }}</strong></span>
+            </div>
+            <p class="preserve-lines">{{ prop.CoverLetter }}</p>
+            {% if is_owner_client and project.Status == 'Open' and prop.Status == 'Pending' %}
+            <div class="actions">
+                <form method="post" action="{{ url_for('accept_proposal', proposal_id=prop.ProposalID) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="project_id" value="{{ project.ProjectID }}">
+                    <button type="submit" class="button">Accept proposal</button>
+                </form>
+                <form method="post" action="{{ url_for('reject_proposal', proposal_id=prop.ProposalID) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="project_id" value="{{ project.ProjectID }}">
+                    <button type="submit" class="button button-secondary">Reject</button>
+                </form>
+            </div>
+            {% endif %}
+        </article>
+        {% else %}
+        <p class="muted">No proposals submitted yet.</p>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if (is_owner_client or is_staff) and matching_freelancers %}
+    <section class="panel stack">
+        <h2>Matched freelancers (by required skills)</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Freelancer</th>
+                        <th>Experience</th>
+                        <th>Skill match</th>
+                        <th>Rating</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in matching_freelancers %}
+                    <tr>
+                        <td>#{{ m.MatchRank }}</td>
+                        <td>
+                            <a href="{{ url_for('public_profile', freelancer_id=m.FreelancerID) }}">{{ m.FreelancerName }}</a>
+                            {% if m.ProfessionalTitle %}<br><span class="muted">{{ m.ProfessionalTitle }}</span>{% endif %}
+                        </td>
+                        <td>{{ m.YearsOfExperience }} yrs</td>
+                        <td>
+                            {% if m.SkillMatchPercent is not none %}{{ "%.0f"|format(m.SkillMatchPercent) }}% ({{ m.MatchedSkills }}/{{ m.TotalSkills }}){% else %}Eligible{% endif %}
+                        </td>
+                        <td>{% if m.AverageRating is not none %}★ {{ "%.2f"|format(m.AverageRating) }}{% else %}—{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if project.AssignmentID and (is_owner_client or is_assigned_freelancer or is_staff) %}
+    <section class="panel stack">
+        <h2>Simulated payments</h2>
+        {% if payment_summary %}
+        <div class="stats-grid">
+            <div class="panel">
+                <p class="muted">Agreed amount</p>
+                <p class="stat-value">USD {{ "%.2f"|format(payment_summary.AgreedAmount) }}</p>
+            </div>
+            <div class="panel">
+                <p class="muted">Total paid</p>
+                <p class="stat-value">USD {{ "%.2f"|format(payment_summary.TotalPaid) }}</p>
+            </div>
+            <div class="panel">
+                <p class="muted">Outstanding balance</p>
+                <p class="stat-value">USD {{ "%.2f"|format(payment_summary.OutstandingBalance) }}</p>
+            </div>
+            <div class="panel">
+                <p class="muted">Platform commission (10%)</p>
+                <p class="stat-value">USD {{ "%.2f"|format(payment_summary.PlatformCommission) }}</p>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if is_owner_client and project.AssignmentStatus == 'Active' and payment_summary and payment_summary.OutstandingBalance > 0 %}
+        <form method="post" action="{{ url_for('record_payment', assignment_id=project.AssignmentID) }}" class="panel stack">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <h3>Record simulated payment (demo only — no real money)</h3>
+            <div class="split-fields">
+                <div class="field">
+                    <label for="amount">Amount (USD)</label>
+                    <input id="amount" name="amount" type="number" min="0.01" max="{{ '%.2f'|format(payment_summary.OutstandingBalance) }}" step="0.01" required value="{{ '%.2f'|format(payment_summary.OutstandingBalance) }}">
+                </div>
+                <div class="field">
+                    <label for="payment_method">Payment method</label>
+                    <select id="payment_method" name="payment_method" required>
+                        {% for method in payment_methods %}
+                        <option value="{{ method }}">{{ method }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="transaction_reference">Reference (optional)</label>
+                    <input id="transaction_reference" name="transaction_reference" maxlength="100" placeholder="Auto-generated if blank">
+                </div>
+            </div>
+            <div><button type="submit" class="button">Record simulated payment</button></div>
+        </form>
+        {% endif %}
+
+        {% if payments %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Reference</th>
+                        <th>Method</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Timestamp (UTC)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for py in payments %}
+                    <tr>
+                        <td>{{ py.TransactionReference }}</td>
+                        <td>{{ py.PaymentMethod }}</td>
+                        <td>USD {{ "%.2f"|format(py.Amount) }}</td>
+                        <td><span class="badge">{{ py.Status }}</span></td>
+                        <td>{{ (py.RefundedAt or py.PaidAt or py.CreatedAt).strftime('%Y-%m-%d %H:%M') }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="muted">No simulated payments recorded yet.</p>
+        {% endif %}
+    </section>
+
+    <section class="panel stack">
+        <h2>Reviews</h2>
+        {% if project.AssignmentStatus == 'Completed' and (is_owner_client or is_assigned_freelancer) and not my_review %}
+        <form method="post" action="{{ url_for('submit_review', assignment_id=project.AssignmentID) }}" class="stack">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="field">
+                <label for="rating">Rating (1–5)</label>
+                <select id="rating" name="rating" required>
+                    <option value="5">5 — Excellent</option>
+                    <option value="4">4 — Good</option>
+                    <option value="3">3 — Satisfactory</option>
+                    <option value="2">2 — Needs improvement</option>
+                    <option value="1">1 — Poor</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="comment">Comment (optional)</label>
+                <textarea id="comment" name="comment" rows="3" maxlength="2000"></textarea>
+            </div>
+            <div><button type="submit" class="button">Submit review</button></div>
+        </form>
+        {% elif project.AssignmentStatus != 'Completed' %}
+        <p class="muted">Reviews open once the assignment is marked Completed.</p>
+        {% endif %}
+
+        {% for rev in reviews %}
+        <article class="panel stack">
+            <p><strong>★ {{ rev.Rating }}/5</strong> by {{ rev.ReviewerName }} ({{ rev.ReviewerRole }})</p>
+            {% if rev.Comment %}<p class="preserve-lines">{{ rev.Comment }}</p>{% endif %}
+        </article>
+        {% else %}
+        <p class="muted">No reviews submitted yet.</p>
+        {% endfor %}
+    </section>
+
+    <section class="panel stack">
+        <h2>Disputes</h2>
+        {% if (is_owner_client or is_assigned_freelancer) %}
+        <form method="post" action="{{ url_for('create_dispute', assignment_id=project.AssignmentID) }}" class="stack">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="field">
+                <label for="subject">Raise a dispute (subject)</label>
+                <input id="subject" name="subject" maxlength="200" required>
+            </div>
+            <div class="field">
+                <label for="dispute_description">Details</label>
+                <textarea id="dispute_description" name="description" rows="3" maxlength="4000" required></textarea>
+            </div>
+            <div><button type="submit" class="button button-secondary">Submit dispute</button></div>
+        </form>
+        {% endif %}
+
+        {% for disp in disputes %}
+        <article class="panel stack">
+            <p><strong>{{ disp.Subject }}</strong> · <span class="badge">{{ disp.Status }}</span></p>
+            <p class="preserve-lines">{{ disp.Description }}</p>
+            <p class="muted">Raised by {{ disp.RaisedByName }}</p>
+            {% if disp.ResolutionNotes %}
+            <p><strong>Resolution:</strong> <span class="preserve-lines">{{ disp.ResolutionNotes }}</span></p>
+            {% endif %}
+        </article>
+        {% else %}
+        <p class="muted">No disputes raised on this assignment.</p>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if history %}
+    <section class="panel stack">
+        <h2>Status history</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Changed by</th>
+                        <th>Timestamp (UTC)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for h in history %}
+                    <tr>
+                        <td>{{ h.PreviousStatus or "—" }}</td>
+                        <td><strong>{{ h.NewStatus }}</strong></td>
+                        <td>{{ h.ChangedByName or "System" }}</td>
+                        <td>{{ h.ChangedAt.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
