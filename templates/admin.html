@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% block title %}Administrator Panel · AI Projects and Services{% endblock %}
+{% block content %}
+<div class="stack">
+    <header class="page-heading">
+        <h1>Administrator operations</h1>
+        <p class="muted">Moderate accounts, manage AI categories and skills, resolve disputes, and process refunds.</p>
+    </header>
+
+    <section class="panel stack">
+        <h2>Disputes</h2>
+        {% for d in disputes %}
+        <article class="panel stack">
+            <div class="gig-card-meta">
+                <div>
+                    <strong><a href="{{ url_for('project_detail', project_id=d.ProjectID) }}">{{ d.ProjectTitle }}</a></strong> — {{ d.Subject }}
+                    <br><span class="muted">Raised by {{ d.RaisedByName }}</span>
+                </div>
+                <span class="badge">{{ d.Status }}</span>
+            </div>
+            <p class="preserve-lines">{{ d.Description }}</p>
+            {% if d.ResolutionNotes %}
+            <p><strong>Resolution notes:</strong> {{ d.ResolutionNotes }}</p>
+            {% endif %}
+            {% if d.Status in ('Open', 'UnderReview') %}
+            <form method="post" action="{{ url_for('admin_update_dispute', dispute_id=d.DisputeID) }}" class="stack">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="split-fields">
+                    <div class="field">
+                        <label for="disp-status-{{ d.DisputeID }}">Status</label>
+                        <select id="disp-status-{{ d.DisputeID }}" name="status">
+                            {% for st in dispute_statuses %}
+                            <option value="{{ st }}" {% if d.Status == st %}selected{% endif %}>{{ st }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="disp-notes-{{ d.DisputeID }}">Resolution notes (required to Resolve/Reject)</label>
+                        <input id="disp-notes-{{ d.DisputeID }}" name="resolution_notes" maxlength="2000" value="{{ d.ResolutionNotes or '' }}">
+                    </div>
+                </div>
+                <div><button type="submit" class="button">Update dispute</button></div>
+            </form>
+            {% endif %}
+        </article>
+        {% else %}
+        <p class="muted">No disputes recorded.</p>
+        {% endfor %}
+    </section>
+
+    <section class="panel stack">
+        <h2>Refundable simulated payments (active assignments)</h2>
+        {% if refundable_payments %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Project</th>
+                        <th>Client</th>
+                        <th>Reference</th>
+                        <th>Amount</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for py in refundable_payments %}
+                    <tr>
+                        <td><a href="{{ url_for('project_detail', project_id=py.ProjectID) }}">{{ py.ProjectTitle }}</a></td>
+                        <td>{{ py.ClientName }}</td>
+                        <td>{{ py.TransactionReference }}</td>
+                        <td>USD {{ "%.2f"|format(py.Amount) }}</td>
+                        <td>
+                            <form method="post" action="{{ url_for('admin_refund_payment', payment_id=py.PaymentID) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="button button-secondary">Refund payment</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="muted">No active refundable payments right now.</p>
+        {% endif %}
+    </section>
+
+    <section class="panel stack">
+        <h2>User accounts</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Moderate</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr>
+                        <td>{{ u.FullName }}</td>
+                        <td>{{ u.Email }}</td>
+                        <td>{{ u.RoleName }}</td>
+                        <td><span class="badge">{{ u.Status }}</span></td>
+                        <td>
+                            {% if u.UserID != current_user.UserID %}
+                            <form method="post" action="{{ url_for('admin_update_user_status', user_id=u.UserID) }}" class="inline-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <select name="status" aria-label="Status for {{ u.Email }}">
+                                    {% for st in user_statuses %}
+                                    <option value="{{ st }}" {% if u.Status == st %}selected{% endif %}>{{ st }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="button button-secondary">Save</button>
+                            </form>
+                            {% else %}
+                            <span class="muted">Current account</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="grid">
+        <article class="panel stack">
+            <h2>AI categories</h2>
+            <form method="post" action="{{ url_for('admin_create_category') }}" class="stack">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="field">
+                    <label for="category_name">New category name</label>
+                    <input id="category_name" name="category_name" maxlength="100" required>
+                </div>
+                <div class="field">
+                    <label for="cat_desc">Description (optional)</label>
+                    <input id="cat_desc" name="description" maxlength="500">
+                </div>
+                <div><button type="submit" class="button">Add category</button></div>
+            </form>
+            <div class="stack">
+                {% for cat in categories %}
+                <div class="gig-card-meta">
+                    <span>{{ cat.CategoryName }}</span>
+                    <form method="post" action="{{ url_for('admin_toggle_category', category_id=cat.CategoryID) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="text-button" name="is_active" value="{{ '0' if cat.IsActive else '1' }}">
+                            {{ "Deactivate" if cat.IsActive else "Activate" }}
+                        </button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+        </article>
+
+        <article class="panel stack">
+            <h2>AI skills</h2>
+            <form method="post" action="{{ url_for('admin_create_skill') }}" class="stack">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="field">
+                    <label for="skill_cat">Category</label>
+                    <select id="skill_cat" name="category_id" required>
+                        {% for cat in categories %}
+                        <option value="{{ cat.CategoryID }}">{{ cat.CategoryName }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="skill_name">New skill name</label>
+                    <input id="skill_name" name="skill_name" maxlength="100" required>
+                </div>
+                <div class="field">
+                    <label for="skill_desc">Description (optional)</label>
+                    <input id="skill_desc" name="description" maxlength="500">
+                </div>
+                <div><button type="submit" class="button">Add skill</button></div>
+            </form>
+            <div class="stack">
+                {% for sk in skills %}
+                <div class="gig-card-meta">
+                    <span>{{ sk.SkillName }} <span class="muted">({{ sk.CategoryName }})</span></span>
+                    <form method="post" action="{{ url_for('admin_toggle_skill', skill_id=sk.SkillID) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="text-button" name="is_active" value="{{ '0' if sk.IsActive else '1' }}">
+                            {{ "Deactivate" if sk.IsActive else "Activate" }}
+                        </button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+        </article>
+    </section>
+
+    <section class="panel stack">
+        <h2>AI services moderation</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Service</th>
+                        <th>Freelancer</th>
+                        <th>Price</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for svc in services %}
+                    <tr>
+                        <td><a href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
+                        <td>{{ svc.FreelancerName }}</td>
+                        <td>USD {{ "%.2f"|format(svc.Price) }}</td>
+                        <td><span class="badge">{{ svc.Status }}</span></td>
+                        <td>
+                            <form method="post" action="{{ url_for('admin_toggle_service', service_id=svc.ServiceID) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                {% if svc.Status == 'Active' %}
+                                <button type="submit" class="button button-secondary" name="status" value="Inactive">Deactivate</button>
+                                {% else %}
+                                <button type="submit" class="button button-secondary" name="status" value="Active">Activate</button>
+                                {% endif %}
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

@@ -1,14 +1,54 @@
 {% extends "base.html" %}
-{% block title %}{{ profile.name }} · AI Projects and Services{% endblock %}
+{% block title %}{{ profile.FullName }} · AI Projects and Services{% endblock %}
 {% block content %}
 <header class="page-heading gig-heading">
-    <a class="back-link" href="{{ url_for('gigs') }}">← All gigs</a>
-    <h1>{{ profile.name }}</h1>
-    {% if profile.bio %}<p class="muted preserve-lines">{{ profile.bio }}</p>{% endif %}
-    {% if profile.skills %}<p><strong>Skills</strong><br><span class="muted preserve-lines">{{ profile.skills }}</span></p>{% endif %}
+    <a class="back-link" href="{{ url_for('services') }}">← All services</a>
+    <div class="actions">
+        <h1>{{ profile.FullName }}</h1>
+        <span class="badge {{ '' if profile.IsAvailable else 'badge-muted' }}">
+            {{ "Available for work" if profile.IsAvailable else "Currently unavailable" }}
+        </span>
+    </div>
+    <p class="muted">
+        {% if profile.ProfessionalTitle %}{{ profile.ProfessionalTitle }} · {% endif %}
+        {{ profile.YearsOfExperience }} {{ 'year' if profile.YearsOfExperience == 1 else 'years' }} experience
+        {% if profile.Country %} · {{ profile.Country }}{% endif %}
+        {% if profile.AverageRating is not none %} · ★ {{ "%.2f"|format(profile.AverageRating) }}{% endif %}
+    </p>
+    {% if profile.Biography %}<p class="preserve-lines">{{ profile.Biography }}</p>{% endif %}
+    {% if profile.PortfolioURL %}
+    <p><a href="{{ profile.PortfolioURL }}" rel="noopener noreferrer" target="_blank">Portfolio link</a></p>
+    {% endif %}
 </header>
-<section aria-labelledby="profile-gigs">
-    <h2 id="profile-gigs">Gigs</h2>
-    {% include "_gig_cards.html" %}
+
+<section class="stack" aria-labelledby="skills-heading">
+    <h2 id="skills-heading">AI skills</h2>
+    {% if skills %}
+    <div class="actions">
+        {% for skill in skills %}
+        <span class="badge">{{ skill.SkillName }} ({{ skill.ProficiencyLevel }}, {{ skill.YearsOfExperience }}y)</span>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted">No skills listed yet.</p>
+    {% endif %}
+</section>
+
+<section class="stack" aria-labelledby="profile-services" style="margin-top: 2rem;">
+    <h2 id="profile-services">Active AI services</h2>
+    {% include "_service_cards.html" %}
+</section>
+
+<section class="stack" aria-labelledby="profile-reviews" style="margin-top: 2rem;">
+    <h2 id="profile-reviews">Client reviews</h2>
+    {% for review in reviews %}
+    <article class="panel stack">
+        <p><strong>★ {{ review.Rating }}/5</strong> · {{ review.ProjectTitle }}</p>
+        {% if review.Comment %}<p class="preserve-lines">{{ review.Comment }}</p>{% endif %}
+        <p class="muted">By {{ review.ReviewerName }}</p>
+    </article>
+    {% else %}
+    <p class="muted">No completed assignment reviews yet.</p>
+    {% endfor %}
 </section>
 {% endblock %}

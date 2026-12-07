@@ -1,18 +1,115 @@
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+from functools import wraps
 import os
 import re
 import secrets
-from decimal import Decimal
-from functools import wraps
 
 from flask import (
     Flask, abort, flash, g, redirect, render_template, request, session, url_for,
 )
 from werkzeug.middleware.proxy_fix import ProxyFix
-from werkzeug.security import check_password_hash, generate_password_hash
-
-from marketplace import Marketplace
 
 import db
+from services import admin as admin_service
+from services import assignments as assignment_service
+from services import auth as auth_service
+from services import catalog as catalog_service
+from services import projects as project_service
+
+
+def _parse_positive_int(raw_value, label, minimum=1, maximum=365):
+    text = (raw_value or "").strip()
+    if not re.fullmatch(r"[0-9]{1,9}", text):
+        raise ValueError(f"Enter a whole number between {minimum} and {maximum} for {label}.")
+    value = int(text)
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{label} must be between {minimum} and {maximum}.")
+    return value
+
+
+def _parse_money(raw_value, label):
+    text = (raw_value or "").strip()
+    if not re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,2})?", text):
+        raise ValueError(f"Enter a positive amount with up to two decimal places for {label}.")
+    try:
+        amount = Decimal(text)
+    except InvalidOperation as exc:
+        raise ValueError(f"Enter a valid amount for {label}.") from exc
+    if amount <= 0:
+        raise ValueError(f"{label} must be greater than zero.")
+    return amount
+
+
+def _parse_future_deadline(raw_value):
+    text = (raw_value or "").strip()
+    if not text:
+        raise ValueError("Choose a project deadline.")
+    try:
+        if len(text) == 10:
+            parsed = datetime.strptime(text, "%Y-%m-%d").replace(hour=23, minute=59, second=0)
+        else:
+            parsed = datetime.fromisoformat(text).replace(tzinfo=None, microsecond=0)
+    except ValueError as exc:
+        raise ValueError("Enter a valid deadline date and time.") from exc
+
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+    if parsed <= now_utc:
+        raise ValueError("Project deadline must be in the future.")
+    return parsed
+
+
+def _safe_next_path(value):
+    text = (value or "").strip()
+    if re.fullmatch(r"/(services|projects)/[0-9]{1,12}", text):
+        return text
+    return ""
+
+
+def _parse_project_requirements(form):
+    titles = form.getlist("requirement_title")
+    descriptions = form.getlist("requirement_description")
+    mandatory_flags = set(form.getlist("requirement_mandatory"))
+    requirements = []
+
+    for index, (title, description) in enumerate(zip(titles, descriptions)):
+        clean_title = title.strip()
+        clean_desc = description.strip()
+        if not clean_title and not clean_desc:
+            continue
+        if not 1 <= len(clean_title) <= 200 or not 1 <= len(clean_desc) <= 2000:
+            raise ValueError(f"Complete both title and description for requirement {index + 1}.")
+        requirements.append(
+            dict(
+                title=clean_title,
+                description=clean_desc,
+                is_mandatory=str(index) in mandatory_flags,
+            )
+        )
+    return requirements
+
+
+def _parse_project_skills(form):
+    skill_ids = form.getlist("skill_id")
+    proficiencies = form.getlist("skill_proficiency")
+    mandatory_flags = set(form.getlist("skill_mandatory"))
+    skills = []
+
+    for index, (raw_skill_id, proficiency) in enumerate(zip(skill_ids, proficiencies)):
+        clean_skill_id = raw_skill_id.strip()
+        if not clean_skill_id:
+            continue
+        skill_id = _parse_positive_int(clean_skill_id, "skill", minimum=1, maximum=1000000)
+        if proficiency not in auth_service.VALID_PROFICIENCY_LEVELS:
+            raise ValueError("Choose a valid minimum proficiency level.")
+        skills.append(
+            dict(
+                skill_id=skill_id,
+                minimum_proficiency=proficiency,
+                is_mandatory=str(index) in mandatory_flags,
+            )
+        )
+    return skills
 
 
 def create_app():
@@ -26,10 +123,6 @@ def create_app():
 
     db.init_app(app)
 
-    store = Marketplace()
-    store.seed()
-
-
     def csrf_token():
         if "csrf_token" not in session:
             session["csrf_token"] = secrets.token_urlsafe(32)
@@ -37,61 +130,81 @@ def create_app():
 
     @app.before_request
     def load_session():
-        g.user = store.accounts.get(session.get("user_id"))
+        g.user = None
+        g.db_unavailable = None
         if request.method == "POST":
             expected = session.get("csrf_token")
             supplied = request.form.get("csrf_token", "")
             if not expected or not secrets.compare_digest(expected.encode(), supplied.encode()):
                 abort(400)
 
+        user_id = session.get("user_id")
+        if user_id is not None:
+            try:
+                user = auth_service.get_user_by_id(user_id)
+            except db.DatabaseError as exc:
+                g.db_unavailable = str(exc)
+            else:
+                if user and user["Status"] == "Active":
+                    g.user = user
+                else:
+                    session.pop("user_id", None)
+
     @app.context_processor
     def template_context():
-        return dict(current_user=g.user, csrf_token=csrf_token)
+        return dict(
+            current_user=g.user,
+            csrf_token=csrf_token,
+            db_unavailable=getattr(g, "db_unavailable", None),
+        )
 
-    def role_required(role):
+    @app.errorhandler(db.DatabaseError)
+    def handle_database_error(error):
+        return render_template("error.html", title="Database unavailable", message=str(error)), 503
+
+    @app.errorhandler(403)
+    def handle_forbidden(error):
+        return render_template(
+            "error.html",
+            title="Access denied",
+            message="You do not have permission to view or perform that action.",
+        ), 403
+
+    @app.errorhandler(404)
+    def handle_not_found(error):
+        return render_template(
+            "error.html",
+            title="Page not found",
+            message="The requested record or page could not be found.",
+        ), 404
+
+    def role_required(*roles):
         def decorate(view):
             @wraps(view)
             def guarded(**kwargs):
                 if not g.user:
-                    next_url = request.path if request.method == "GET" else ""
-                    return redirect(url_for("login", next=next_url))
-                if g.user["role"] != role:
+                    next_url = _safe_next_path(request.path) if request.method == "GET" else ""
+                    return redirect(url_for("login", next=next_url or None))
+                if g.user["RoleName"] not in roles:
                     abort(403)
                 return view(**kwargs)
+
             return guarded
+
         return decorate
-
-    def gig_view(gig):
-        return dict(gig, freelancer_name=store.profiles[gig["freelancer_id"]]["name"])
-
-    def listed_gigs(freelancer_id=None):
-        with store.lock:
-            return [gig_view(gig) for gig in store.gigs.values()
-                    if freelancer_id is None or gig["freelancer_id"] == freelancer_id]
-
-    def get_gig(gig_id):
-        gig = store.gigs.get(gig_id)
-        if gig is None:
-            abort(404)
-        return gig_view(gig)
 
     def form_value(name):
         return request.form.get(name, "").strip()
 
-    def return_to_package(value):
-        match = re.fullmatch(r"/gigs/([0-9]{1,12})/packages/([0-9]{1,12})/request", value)
-        if not match:
-            return ""
-        gig_id, package_id = map(int, match.groups())
-        return url_for("request_create", gig_id=gig_id, package_id=package_id)
-
-    def open_account(account, next_path=""):
+    def redirect_after_auth(user, next_path=""):
         session.clear()
-        session["user_id"] = account["id"]
-        if account["role"] == "client" and next_path:
+        session["user_id"] = user["UserID"]
+        if next_path:
             return redirect(next_path)
-        if account["role"] == "freelancer" and account["id"] not in store.profiles:
-            return redirect(url_for("edit_profile"))
+        if user["RoleName"] == "Administrator":
+            return redirect(url_for("admin_dashboard"))
+        if user["RoleName"] == "Manager":
+            return redirect(url_for("manager_dashboard"))
         return redirect(url_for("dashboard"))
 
     @app.get("/")
@@ -102,62 +215,282 @@ def create_app():
     def health():
         return {"status": "ok"}, 200
 
+    # --- Browse AI Services (Fiverr-style marketplace) ---
+
     @app.get("/gigs")
     def gigs():
-        return render_template("gigs.html", gigs=listed_gigs())
+        return redirect(url_for("services"))
 
-    @app.get("/gigs/<int:gig_id>")
-    def gig_detail(gig_id):
-        return render_template("gig.html", gig=get_gig(gig_id))
+    @app.get("/gigs/<int:service_id>")
+    def gig_detail(service_id):
+        return redirect(url_for("service_detail", service_id=service_id))
 
-    @app.get("/freelancers/<int:profile_id>")
-    def public_profile(profile_id):
-        profile = store.profiles.get(profile_id)
+    @app.get("/services")
+    def services():
+        raw_category = request.args.get("category", "").strip()
+        search = request.args.get("q", "").strip()
+        category_id = None
+        if raw_category and re.fullmatch(r"[0-9]{1,9}", raw_category):
+            category_id = int(raw_category)
+
+        categories = catalog_service.list_categories(active_only=True)
+        items = catalog_service.list_services(category_id=category_id, search=search, active_only=True)
+        return render_template(
+            "services.html",
+            services=items,
+            categories=categories,
+            selected_category=category_id,
+            search=search,
+        )
+
+    @app.route("/services/<int:service_id>", methods=["GET", "POST"])
+    def service_detail(service_id):
+        service = catalog_service.get_service(service_id)
+        if service is None:
+            abort(404)
+
+        is_owner = (
+            g.user is not None
+            and g.user["RoleName"] == "Freelancer"
+            and g.user["FreelancerID"] == service["FreelancerID"]
+        )
+        if service["Status"] != "Active" and not is_owner and (not g.user or g.user["RoleName"] != "Administrator"):
+            abort(404)
+
+        if request.method == "POST":
+            if not g.user:
+                return redirect(url_for("login", next=url_for("service_detail", service_id=service_id)))
+            if g.user["RoleName"] != "Client":
+                abort(403)
+
+            requirements = form_value("requirements")
+            try:
+                if not 1 <= len(requirements) <= 4000:
+                    raise ValueError("Describe your project requirements (up to 4,000 characters).")
+                requested_amount = _parse_money(form_value("requested_amount"), "requested amount")
+                requested_days = _parse_positive_int(form_value("requested_delivery_days"), "delivery days")
+                catalog_service.create_service_request(
+                    client_id=g.user["ClientID"],
+                    service_id=service_id,
+                    requirements=requirements,
+                    requested_amount=requested_amount,
+                    requested_delivery_days=requested_days,
+                )
+            except (ValueError, db.DatabaseError) as error:
+                flash(str(error), "error")
+            else:
+                flash("Service request sent to the freelancer.", "success")
+                return redirect(url_for("dashboard"))
+
+        return render_template("service_detail.html", service=service, is_owner=is_owner)
+
+    @app.route("/services/new", methods=["GET", "POST"])
+    @role_required("Freelancer")
+    def new_service():
+        categories = catalog_service.list_categories(active_only=True)
+        if request.method == "POST":
+            title = form_value("title")
+            description = form_value("description")
+            image_url = form_value("image_url")
+            try:
+                category_id = _parse_positive_int(form_value("category_id"), "category", minimum=1, maximum=1000000)
+                if not 1 <= len(title) <= 200 or not 1 <= len(description) <= 4000:
+                    raise ValueError("Enter a title (max 200 chars) and service description.")
+                if len(image_url) > 500:
+                    raise ValueError("Image URL must be 500 characters or fewer.")
+                price = _parse_money(form_value("price"), "price")
+                delivery_days = _parse_positive_int(form_value("delivery_days"), "delivery time (days)")
+                service_id = catalog_service.create_service(
+                    freelancer_id=g.user["FreelancerID"],
+                    category_id=category_id,
+                    title=title,
+                    description=description,
+                    price=price,
+                    delivery_days=delivery_days,
+                    image_url=image_url,
+                )
+            except (ValueError, db.DatabaseError) as error:
+                flash(str(error), "error")
+            else:
+                flash("AI service published.", "success")
+                return redirect(url_for("service_detail", service_id=service_id))
+
+        return render_template("service_form.html", categories=categories, service=None)
+
+    @app.route("/services/<int:service_id>/edit", methods=["GET", "POST"])
+    @role_required("Freelancer")
+    def edit_service(service_id):
+        service = catalog_service.get_service(service_id)
+        if service is None or service["FreelancerID"] != g.user["FreelancerID"]:
+            abort(404)
+        categories = catalog_service.list_categories(active_only=True)
+
+        if request.method == "POST":
+            title = form_value("title")
+            description = form_value("description")
+            image_url = form_value("image_url")
+            try:
+                category_id = _parse_positive_int(form_value("category_id"), "category", minimum=1, maximum=1000000)
+                if not 1 <= len(title) <= 200 or not 1 <= len(description) <= 4000:
+                    raise ValueError("Enter a title (max 200 chars) and service description.")
+                if len(image_url) > 500:
+                    raise ValueError("Image URL must be 500 characters or fewer.")
+                price = _parse_money(form_value("price"), "price")
+                delivery_days = _parse_positive_int(form_value("delivery_days"), "delivery time (days)")
+                catalog_service.update_service(
+                    service_id=service_id,
+                    freelancer_id=g.user["FreelancerID"],
+                    category_id=category_id,
+                    title=title,
+                    description=description,
+                    price=price,
+                    delivery_days=delivery_days,
+                    image_url=image_url,
+                )
+            except (ValueError, db.DatabaseError) as error:
+                flash(str(error), "error")
+            else:
+                flash("Service updated.", "success")
+                return redirect(url_for("service_detail", service_id=service_id))
+
+        return render_template("service_form.html", categories=categories, service=service)
+
+    @app.post("/services/<int:service_id>/status")
+    @role_required("Freelancer")
+    def toggle_service_status(service_id):
+        new_status = form_value("status")
+        try:
+            catalog_service.set_service_status(service_id, g.user["FreelancerID"], new_status)
+        except (ValueError, db.DatabaseError) as error:
+            flash(str(error), "error")
+        else:
+            flash(f"Service marked {new_status.lower()}.", "success")
+        return redirect(url_for("dashboard"))
+
+    @app.post("/requests/<int:request_id>/accept")
+    @role_required("Freelancer")
+    def accept_request(request_id):
+        try:
+            result = catalog_service.accept_service_request(request_id, g.user["UserID"])
+        except db.DatabaseError as error:
+            flash(str(error), "error")
+            return redirect(url_for("dashboard"))
+
+        flash("Service request accepted and project assignment created.", "success")
+        if result and result.get("ProjectID"):
+            return redirect(url_for("project_detail", project_id=result["ProjectID"]))
+        return redirect(url_for("dashboard"))
+
+    @app.post("/requests/<int:request_id>/reject")
+    @role_required("Freelancer")
+    def reject_request(request_id):
+        try:
+            catalog_service.reject_service_request(request_id, g.user["FreelancerID"])
+        except db.DatabaseError as error:
+            flash(str(error), "error")
+        else:
+            flash("Service request rejected.", "success")
+        return redirect(url_for("dashboard"))
+
+    @app.post("/requests/<int:request_id>/cancel")
+    @role_required("Client")
+    def cancel_request(request_id):
+        try:
+            catalog_service.cancel_service_request(request_id, g.user["ClientID"])
+        except db.DatabaseError as error:
+            flash(str(error), "error")
+        else:
+            flash("Service request cancelled.", "success")
+        return redirect(url_for("dashboard"))
+
+    # --- Freelancer profiles & authentication ---
+
+    @app.get("/freelancers/<int:freelancer_id>")
+    def public_profile(freelancer_id):
+        profile = auth_service.get_freelancer_profile(freelancer_id)
         if profile is None:
             abort(404)
-        owned = listed_gigs(profile_id)
-        return render_template("profile.html", profile=profile, gigs=owned)
+        skills = auth_service.list_freelancer_skills(freelancer_id)
+        services_list = catalog_service.list_services(freelancer_id=freelancer_id, active_only=True)
+        reviews = auth_service.list_freelancer_reviews(freelancer_id)
+        return render_template(
+            "profile.html",
+            profile=profile,
+            skills=skills,
+            services=services_list,
+            reviews=reviews,
+        )
 
     @app.route("/signup/<role>", methods=["GET", "POST"])
     def signup(role):
-        if role not in ("client", "freelancer"):
+        role_map = {"client": "Client", "freelancer": "Freelancer"}
+        role_name = role_map.get(role.lower())
+        if role_name is None:
             abort(404)
         if g.user:
             return redirect(url_for("dashboard"))
-        next_path = return_to_package(request.values.get("next", "")) if role == "client" else ""
+
+        next_path = _safe_next_path(request.values.get("next", ""))
         if request.method == "POST":
-            name, email = form_value("name"), form_value("email").casefold()
+            first_name = form_value("first_name")
+            last_name = form_value("last_name")
+            email = form_value("email").casefold()
             password = request.form.get("password", "")
-            if not 1 <= len(name) <= 80 or len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
-                flash("Enter a name and a valid email address.", "error")
-            elif not 8 <= len(password) <= 128:
-                flash("Use a password with 8 to 128 characters.", "error")
+            country = form_value("country")
+            phone_number = form_value("phone_number")
+            client_type = form_value("client_type") or "Individual"
+            organization_name = form_value("organization_name")
+            industry = form_value("industry")
+            professional_title = form_value("professional_title")
+
+            try:
+                if not 1 <= len(first_name) <= 50 or not 1 <= len(last_name) <= 50:
+                    raise ValueError("Enter a first and last name (up to 50 characters each).")
+                if len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+                    raise ValueError("Enter a valid email address.")
+                if not 8 <= len(password) <= 128:
+                    raise ValueError("Use a password with 8 to 128 characters.")
+                user = auth_service.register_user(
+                    role_name=role_name,
+                    first_name=first_name,
+                    last_name=last_name,
+                    email=email,
+                    password=password,
+                    country=country,
+                    phone_number=phone_number,
+                    client_type=client_type,
+                    organization_name=organization_name,
+                    industry=industry,
+                    professional_title=professional_title,
+                )
+            except (ValueError, db.DatabaseError) as error:
+                flash(str(error), "error")
             else:
-                password_hash = generate_password_hash(password)
-                with store.lock:
-                    if any(account["email"] == email for account in store.accounts.values()):
-                        flash("This email already has an account. Please log in.", "error")
-                    else:
-                        account = store.add(store.accounts, name=name, email=email,
-                                            password_hash=password_hash, role=role)
-                        return open_account(account, next_path)
-        return render_template("auth.html", mode="signup", role=role, next_path=next_path)
+                return redirect_after_auth(user, next_path)
+
+        return render_template("auth.html", mode="signup", role=role_name, next_path=next_path)
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
-        next_path = return_to_package(request.values.get("next", ""))
+        next_path = _safe_next_path(request.values.get("next", ""))
         if g.user:
-            if g.user["role"] == "client" and next_path:
-                return redirect(next_path)
-            return redirect(url_for("dashboard"))
+            return redirect_after_auth(g.user, next_path)
+
         if request.method == "POST":
             email = form_value("email").casefold()
             password = request.form.get("password", "")
-            with store.lock:
-                account = next((item for item in store.accounts.values() if item["email"] == email), None)
-            if account and 8 <= len(password) <= 128 and check_password_hash(account["password_hash"], password):
-                return open_account(account, next_path)
-            flash("Check your email and password and try again.", "error")
+            if not email or not password:
+                flash("Enter your email and password.", "error")
+            else:
+                try:
+                    user, error_message = auth_service.authenticate_user(email, password)
+                except db.DatabaseError as error:
+                    flash(str(error), "error")
+                else:
+                    if user:
+                        return redirect_after_auth(user, next_path)
+                    flash(error_message, "error")
+
         return render_template("auth.html", mode="login", role=None, next_path=next_path)
 
     @app.post("/logout")
@@ -166,117 +499,600 @@ def create_app():
         return redirect(url_for("home"))
 
     @app.route("/profile/edit", methods=["GET", "POST"])
-    @role_required("freelancer")
+    @role_required("Freelancer", "Client")
     def edit_profile():
-        user_id = g.user["id"]
-        profile = store.profiles.get(user_id, dict(name=g.user["name"], bio="", skills=""))
-        if request.method == "POST":
-            name, bio, skills = (form_value(field) for field in ("name", "bio", "skills"))
-            if 1 <= len(name) <= 80 and 1 <= len(bio) <= 1000 and 1 <= len(skills) <= 300:
-                with store.lock:
-                    store.profiles[user_id] = dict(id=user_id, name=name, bio=bio, skills=skills)
-                flash("Profile saved.", "success")
-                return redirect(url_for("dashboard"))
-            flash("Enter a name, a short bio, and your skills within the field limits.", "error")
-        return render_template("edit_profile.html", profile=profile)
+        if g.user["RoleName"] == "Freelancer":
+            profile = auth_service.get_freelancer_profile(g.user["FreelancerID"])
+            freelancer_skills = auth_service.list_freelancer_skills(g.user["FreelancerID"])
+            all_skills = catalog_service.list_skills(active_only=True)
 
-    @app.route("/gigs/new", methods=["GET", "POST"])
-    @role_required("freelancer")
-    def new_gig():
-        if g.user["id"] not in store.profiles:
-            flash("Complete your profile before publishing a gig.", "error")
-            return redirect(url_for("edit_profile"))
+            if request.method == "POST":
+                first_name = form_value("first_name")
+                last_name = form_value("last_name")
+                country = form_value("country")
+                phone_number = form_value("phone_number")
+                professional_title = form_value("professional_title")
+                biography = form_value("biography")
+                portfolio_url = form_value("portfolio_url")
+                is_available = request.form.get("is_available") == "1"
+
+                try:
+                    if not 1 <= len(first_name) <= 50 or not 1 <= len(last_name) <= 50:
+                        raise ValueError("Enter a first and last name (up to 50 characters each).")
+                    if len(professional_title) > 150 or len(portfolio_url) > 500:
+                        raise ValueError("Keep title within 150 characters and portfolio URL within 500.")
+                    years = _parse_positive_int(
+                        form_value("years_of_experience") or "0",
+                        "years of experience",
+                        minimum=0,
+                        maximum=80,
+                    )
+                    auth_service.update_freelancer_profile(
+                        user_id=g.user["UserID"],
+                        freelancer_id=g.user["FreelancerID"],
+                        first_name=first_name,
+                        last_name=last_name,
+                        country=country,
+                        phone_number=phone_number,
+                        professional_title=professional_title,
+                        biography=biography,
+                        years_of_experience=years,
+                        portfolio_url=portfolio_url,
+                        is_available=is_available,
+                    )
+                except (ValueError, db.DatabaseError) as error:
+                    flash(str(error), "error")
+                else:
+                    flash("Freelancer profile updated.", "success")
+                    return redirect(url_for("edit_profile"))
+
+            return render_template(
+                "edit_profile.html",
+                profile=profile,
+                freelancer_skills=freelancer_skills,
+                all_skills=all_skills,
+                proficiency_levels=auth_service.VALID_PROFICIENCY_LEVELS,
+            )
+
+        profile = auth_service.get_client_profile(g.user["UserID"])
         if request.method == "POST":
-            title, description, category = (form_value(field) for field in ("title", "description", "category"))
+            first_name = form_value("first_name")
+            last_name = form_value("last_name")
+            country = form_value("country")
+            phone_number = form_value("phone_number")
+            client_type = form_value("client_type")
+            organization_name = form_value("organization_name")
+            industry = form_value("industry")
+            website_url = form_value("website_url")
+            description = form_value("description")
+
             try:
-                packages = read_packages(request.form)
-                if not (1 <= len(title) <= 120 and 1 <= len(description) <= 2000 and 1 <= len(category) <= 80):
-                    raise ValueError("Enter a title, category, and description within the field limits.")
-            except ValueError as error:
+                if not 1 <= len(first_name) <= 50 or not 1 <= len(last_name) <= 50:
+                    raise ValueError("Enter a first and last name (up to 50 characters each).")
+                auth_service.update_client_profile(
+                    user_id=g.user["UserID"],
+                    client_id=g.user["ClientID"],
+                    first_name=first_name,
+                    last_name=last_name,
+                    country=country,
+                    phone_number=phone_number,
+                    client_type=client_type,
+                    organization_name=organization_name,
+                    industry=industry,
+                    website_url=website_url,
+                    description=description,
+                )
+            except (ValueError, db.DatabaseError) as error:
                 flash(str(error), "error")
             else:
-                gig = store.add(store.gigs, title=title, description=description, category=category,
-                                freelancer_id=g.user["id"], packages=packages)
-                flash("Gig published.", "success")
-                return redirect(url_for("gig_detail", gig_id=gig["id"]))
-        return render_template("new_gig.html")
-
-    @app.route("/gigs/<int:gig_id>/packages/<int:package_id>/request", methods=["GET", "POST"])
-    @role_required("client")
-    def request_create(gig_id, package_id):
-        gig = get_gig(gig_id)
-        package = next((option for option in gig["packages"] if option["id"] == package_id), None)
-        if package is None:
-            abort(404)
-        if request.method == "POST":
-            brief = form_value("brief")
-            if 1 <= len(brief) <= 2000:
-                store.add(store.requests, gig_title=gig["title"], gig_id=gig_id, package_id=package_id,
-                          package_name=package["name"], price=package["price"], delivery_days=package["delivery_days"],
-                          client_id=g.user["id"], client_name=g.user["name"], freelancer_id=gig["freelancer_id"],
-                          freelancer_name=gig["freelancer_name"], brief=brief, status="pending", reply="")
-                flash("Request sent.", "success")
+                flash("Client profile updated.", "success")
                 return redirect(url_for("dashboard"))
-            flash("Describe what you need in up to 2,000 characters.", "error")
-        return render_template("hire.html", gig=gig, package=package)
+
+        return render_template("edit_profile.html", profile=profile)
+
+    @app.post("/profile/skills")
+    @role_required("Freelancer")
+    def save_freelancer_skill():
+        try:
+            skill_id = _parse_positive_int(form_value("skill_id"), "skill", minimum=1, maximum=1000000)
+            proficiency = form_value("proficiency_level")
+            years = _parse_positive_int(
+                form_value("years_of_experience") or "0",
+                "years of experience",
+                minimum=0,
+                maximum=80,
+            )
+            auth_service.upsert_freelancer_skill(g.user["FreelancerID"], skill_id, proficiency, years)
+        except (ValueError, db.DatabaseError) as error:
+            flash(str(error), "error")
+        else:
+            flash("Skill saved.", "success")
+        return redirect(url_for("edit_profile"))
+
+    @app.post("/profile/skills/<int:skill_id>/remove")
+    @role_required("Freelancer")
+    def remove_freelancer_skill(skill_id):
+        try:
+            auth_service.remove_freelancer_skill(g.user["FreelancerID"], skill_id)
+        except db.DatabaseError as error:
+            flash(str(error), "error")
+        else:
+            flash("Skill removed.", "success")
+        return redirect(url_for("edit_profile"))
+
+    # --- Posted Projects & Proposals (Freelancer.com-style marketplace) ---
+
+    @app.get("/projects")
+    def projects():
+        raw_category = request.args.get("category", "").strip()
+        search = request.args.get("q", "").strip()
+        category_id = None
+        if raw_category and re.fullmatch(r"[0-9]{1,9}", raw_category):
+            category_id = int(raw_category)
+
+        categories = catalog_service.list_categories(active_only=True)
+        items = project_service.list_open_projects(category_id=category_id, search=search)
+        return render_template(
+            "projects.html",
+            projects=items,
+            categories=categories,
+            selected_category=category_id,
+            search=search,
+        )
+
+    @app.route("/projects/new", methods=["GET", "POST"])
+    @role_required("Client")
+    def new_project():
+        categories = catalog_service.list_categories(active_only=True)
+        skills = catalog_service.list_skills(active_only=True)
+
+        if request.method == "POST":
+            title = form_value("title")
+            description = form_value("description")
+            try:
+                category_id = _parse_positive_int(form_value("category_id"), "category", minimum=1, maximum=1000000)
+                if not 1 <= len(title) <= 200 or not 1 <= len(description) <= 5000:
+                    raise ValueError("Enter a project title (max 200 chars) and description.")
+                budget = _parse_money(form_value("budget"), "budget")
+                deadline = _parse_future_deadline(form_value("deadline"))
+                requirements = _parse_project_requirements(request.form)
+                required_skills = _parse_project_skills(request.form)
+
+                project_id = project_service.create_posted_project(
+                    client_id=g.user["ClientID"],
+                    acting_user_id=g.user["UserID"],
+                    category_id=category_id,
+                    title=title,
+                    description=description,
+                    budget=budget,
+                    deadline=deadline,
+                    requirements=requirements,
+                    skills=required_skills,
+                )
+            except (ValueError, db.DatabaseError) as error:
+                flash(str(error), "error")
+            else:
+                flash("Project posted.", "success")
+                return redirect(url_for("project_detail", project_id=project_id))
+
+        return render_template(
+            "project_new.html",
+            categories=categories,
+            skills=skills,
+            proficiency_levels=auth_service.VALID_PROFICIENCY_LEVELS,
+        )
+
+    @app.get("/projects/<int:project_id>")
+    def project_detail(project_id):
+        project = project_service.get_project_detail(project_id)
+        if project is None:
+            abort(404)
+
+        is_owner_client = (
+            g.user is not None
+            and g.user["RoleName"] == "Client"
+            and g.user["ClientID"] == project["ClientID"]
+        )
+        is_assigned_freelancer = (
+            g.user is not None
+            and g.user["RoleName"] == "Freelancer"
+            and project["FreelancerID"] is not None
+            and g.user["FreelancerID"] == project["FreelancerID"]
+        )
+        is_staff = g.user is not None and g.user["RoleName"] in ("Administrator", "Manager")
+        is_public_open = project["ProjectType"] == "Posted" and project["Status"] == "Open"
+
+        if not (is_public_open or is_owner_client or is_assigned_freelancer or is_staff):
+            if not g.user:
+                return redirect(url_for("login", next=url_for("project_detail", project_id=project_id)))
+            abort(403)
+
+        requirements = project_service.list_project_requirements(project_id)
+        required_skills = project_service.list_project_skills(project_id)
+        proposals = project_service.list_project_proposals(project_id)
+        history = project_service.list_project_status_history(project_id)
+
+        my_proposal = None
+        if g.user and g.user["RoleName"] == "Freelancer":
+            my_proposal = next(
+                (item for item in proposals if item["FreelancerID"] == g.user["FreelancerID"]),
+                None,
+            )
+
+        # Restrict full proposal list to project owner, staff, or the bidder's own proposal.
+        visible_proposals = proposals if (is_owner_client or is_staff) else ([my_proposal] if my_proposal else [])
+
+        matching_freelancers = []
+        if is_public_open and (is_owner_client or is_staff):
+            try:
+                matching_freelancers = project_service.find_matching_freelancers(project_id)
+            except db.DatabaseError:
+                matching_freelancers = []
+
+        payment_summary = None
+        payments = []
+        reviews = []
+        disputes = []
+        my_review = None
+
+        if project["AssignmentID"] is not None and (is_owner_client or is_assigned_freelancer or is_staff):
+            payment_summary = assignment_service.get_project_payment_summary(project_id)
+            payments = assignment_service.list_assignment_payments(project["AssignmentID"])
+            reviews = assignment_service.list_assignment_reviews(project["AssignmentID"])
+            disputes = assignment_service.list_assignment_disputes(project["AssignmentID"])
+            if g.user:
+                my_review = next(
+                    (item for item in reviews if item["ReviewerUserID"] == g.user["UserID"]),
+                    None,
+                )
+
+        return render_template(
+            "project_detail.html",
+            project=project,
+            requirements=requirements,
+            required_skills=required_skills,
+            proposals=visible_proposals,
+            my_proposal=my_proposal,
+            matching_freelancers=matching_freelancers,
+            history=history,
+            payment_summary=payment_summary,
+            payments=payments,
+            reviews=reviews,
+            disputes=disputes,
+            my_review=my_review,
+            is_owner_client=is_owner_client,
+            is_assigned_freelancer=is_assigned_freelancer,
+            is_staff=is_staff,
+            payment_methods=assignment_service.VALID_PAYMENT_METHODS,
+        )
+
+    @app.post("/projects/<int:project_id>/proposals")
+    @role_required("Freelancer")
+    def submit_proposal(project_id):
+        cover_letter = form_value("cover_letter")
+        try:
+            if not 1 <= len(cover_letter) <= 4000:
+                raise ValueError("Write a cover letter (up to 4,000 characters).")
+            proposed_amount = _parse_money(form_value("proposed_amount"), "proposed amount")
+            estimated_days = _parse_positive_int(form_value("estimated_delivery_days"), "estimated delivery days")
+            project_service.submit_proposal(
+                project_id=project_id,
+                freelancer_id=g.user["FreelancerID"],
+                cover_letter=cover_letter,
+                proposed_amount=proposed_amount,
+                estimated_delivery_days=estimated_days,
+            )
+        except (ValueError, db.DatabaseError) as error:
+            flash(str(error), "error")
+        else:
+            flash("Proposal submitted.", "success")
+        return redirect(url_for("project_detail", project_id=project_id))
+
+    @app.post("/proposals/<int:proposal_id>/accept")
+    @role_required("Client")
+    def accept_proposal(proposal_id):
+        fallback_project_id = form_value("project_id")
+        try:
+            result = project_service.accept_proposal(proposal_id, g.user["UserID"])
+        except db.DatabaseError as error:
+            flash(str(error), "error")
+            if re.fullmatch(r"[0-9]{1,12}", fallback_project_id):
+                return redirect(url_for("project_detail", project_id=int(fallback_project_id)))
+            return redirect(url_for("dashboard"))
+
+        flash("Proposal accepted and freelancer assigned.", "success")
+        if result and result.get("ProjectID"):
+            return redirect(url_for("project_detail", project_id=result["ProjectID"]))
+        return redirect(url_for("dashboard"))
+
+    @app.post("/proposals/<int:proposal_id>/reject")
+    @role_required("Client")
+    def reject_proposal(proposal_id):
+        project_id = form_value("project_id")
+        try:
+            project_service.reject_proposal(proposal_id, g.user["ClientID"])
+        except db.DatabaseError as error:
+            flash(str(error), "error")
+        else:
+            flash("Proposal rejected.", "success")
+        if re.fullmatch(r"[0-9]{1,12}", project_id):
+            return redirect(url_for("project_detail", project_id=int(project_id)))
+        return redirect(url_for("dashboard"))
+
+    @app.post("/proposals/<int:proposal_id>/withdraw")
+    @role_required("Freelancer")
+    def withdraw_proposal(proposal_id):
+        project_id = form_value("project_id")
+        try:
+            project_service.withdraw_proposal(proposal_id, g.user["FreelancerID"])
+        except db.DatabaseError as error:
+            flash(str(error), "error")
+        else:
+            flash("Proposal withdrawn.", "success")
+        if re.fullmatch(r"[0-9]{1,12}", project_id):
+            return redirect(url_for("project_detail", project_id=int(project_id)))
+        return redirect(url_for("dashboard"))
+
+    # --- Shared Post-Hire Workspace (Status, Simulated Payments, Reviews, Disputes) ---
+
+    @app.post("/projects/<int:project_id>/status")
+    @role_required("Client", "Freelancer")
+    def update_project_status(project_id):
+        new_status = form_value("new_status")
+        try:
+            assignment_service.update_project_status(project_id, g.user["UserID"], new_status)
+        except db.DatabaseError as error:
+            flash(str(error), "error")
+        else:
+            flash(f"Project status updated to {new_status}.", "success")
+        return redirect(url_for("project_detail", project_id=project_id))
+
+    @app.post("/assignments/<int:assignment_id>/pay")
+    @role_required("Client")
+    def record_payment(assignment_id):
+        participants = assignment_service.get_assignment_participants(assignment_id)
+        if participants is None or participants["ClientUserID"] != g.user["UserID"]:
+            abort(404)
+
+        try:
+            amount = _parse_money(form_value("amount"), "payment amount")
+            payment_method = form_value("payment_method")
+            transaction_ref = form_value("transaction_reference")
+            if len(transaction_ref) > 100:
+                raise ValueError("Transaction reference must be 100 characters or fewer.")
+            result = assignment_service.record_payment(
+                assignment_id=assignment_id,
+                client_user_id=g.user["UserID"],
+                amount=amount,
+                payment_method=payment_method,
+                transaction_reference=transaction_ref,
+            )
+        except (ValueError, db.DatabaseError) as error:
+            flash(str(error), "error")
+        else:
+            if result and result.get("IsReplay"):
+                flash("Payment already recorded for this transaction reference.", "success")
+            else:
+                flash("Simulated payment recorded.", "success")
+        return redirect(url_for("project_detail", project_id=participants["ProjectID"]))
+
+    @app.post("/assignments/<int:assignment_id>/review")
+    @role_required("Client", "Freelancer")
+    def submit_review(assignment_id):
+        participants = assignment_service.get_assignment_participants(assignment_id)
+        if participants is None or g.user["UserID"] not in (
+            participants["ClientUserID"],
+            participants["FreelancerUserID"],
+        ):
+            abort(404)
+
+        comment = form_value("comment")
+        try:
+            rating = _parse_positive_int(form_value("rating"), "rating", minimum=1, maximum=5)
+            if len(comment) > 2000:
+                raise ValueError("Review comment must be 2,000 characters or fewer.")
+            assignment_service.submit_review(assignment_id, g.user["UserID"], rating, comment)
+        except (ValueError, db.DatabaseError) as error:
+            flash(str(error), "error")
+        else:
+            flash("Review submitted.", "success")
+        return redirect(url_for("project_detail", project_id=participants["ProjectID"]))
+
+    @app.post("/assignments/<int:assignment_id>/dispute")
+    @role_required("Client", "Freelancer")
+    def create_dispute(assignment_id):
+        participants = assignment_service.get_assignment_participants(assignment_id)
+        if participants is None or g.user["UserID"] not in (
+            participants["ClientUserID"],
+            participants["FreelancerUserID"],
+        ):
+            abort(404)
+
+        subject = form_value("subject")
+        description = form_value("description")
+        try:
+            if not 1 <= len(subject) <= 200 or not 1 <= len(description) <= 4000:
+                raise ValueError("Enter a dispute subject (max 200 chars) and description.")
+            assignment_service.create_dispute(assignment_id, g.user["UserID"], subject, description)
+        except (ValueError, db.DatabaseError) as error:
+            flash(str(error), "error")
+        else:
+            flash("Dispute submitted for administrator review.", "success")
+        return redirect(url_for("project_detail", project_id=participants["ProjectID"]))
+
+    # --- Role Dashboards ---
 
     @app.get("/dashboard")
     def dashboard():
         if not g.user:
             return redirect(url_for("login"))
-        user_id = g.user["id"]
-        owner_key = "freelancer_id" if g.user["role"] == "freelancer" else "client_id"
-        with store.lock:
-            owned = listed_gigs(user_id)
-            requests = [item.copy() for item in reversed(store.requests.values()) if item[owner_key] == user_id]
-            projects = [item.copy() for item in reversed(store.projects.values()) if item[owner_key] == user_id]
-        return render_template("dashboard.html", owned_gigs=owned, requests=requests, projects=projects,
-                               profile=store.profiles.get(user_id))
 
-    @app.post("/requests/<int:request_id>/respond")
-    @role_required("freelancer")
-    def respond(request_id):
-        decision, reply = form_value("decision"), form_value("reply")
-        with store.lock:
-            item = store.requests.get(request_id)
-            if item is None or item["freelancer_id"] != g.user["id"]:
-                abort(404)
-            if item["status"] != "pending":
-                flash("This request already has a response.", "error")
-            elif decision not in ("accepted", "declined") or len(reply) > 1000:
-                flash("Choose Accept or Decline and keep your reply within 1,000 characters.", "error")
-            else:
-                if decision == "accepted":
-                    store.add(store.projects, request_id=request_id, gig_title=item["gig_title"],
-                              client_id=item["client_id"], client_name=item["client_name"],
-                              freelancer_id=item["freelancer_id"], freelancer_name=item["freelancer_name"],
-                              status="active")
-                item.update(status=decision, reply=reply)
-                flash("Response sent.", "success")
-        return redirect(url_for("dashboard"))
+        role = g.user["RoleName"]
+        if role == "Administrator":
+            return redirect(url_for("admin_dashboard"))
+        if role == "Manager":
+            return redirect(url_for("manager_dashboard"))
+
+        if role == "Freelancer":
+            freelancer_id = g.user["FreelancerID"]
+            profile = auth_service.get_freelancer_profile(freelancer_id)
+            owned_services = catalog_service.list_services(freelancer_id=freelancer_id, active_only=False)
+            requests_list = catalog_service.list_service_requests_for_freelancer(freelancer_id)
+            proposals_list = project_service.list_freelancer_proposals(freelancer_id)
+            assignments_list = project_service.list_freelancer_assignments(freelancer_id)
+            return render_template(
+                "dashboard.html",
+                profile=profile,
+                owned_services=owned_services,
+                requests=requests_list,
+                proposals=proposals_list,
+                assignments=assignments_list,
+            )
+
+        client_id = g.user["ClientID"]
+        profile = auth_service.get_client_profile(g.user["UserID"])
+        requests_list = catalog_service.list_service_requests_for_client(client_id)
+        projects_list = project_service.list_client_projects(client_id)
+        return render_template(
+            "dashboard.html",
+            profile=profile,
+            requests=requests_list,
+            projects=projects_list,
+        )
+
+    # --- Administrator & Manager Views ---
+
+    @app.get("/admin")
+    @role_required("Administrator")
+    def admin_dashboard():
+        return render_template(
+            "admin.html",
+            users=admin_service.list_users(),
+            categories=catalog_service.list_categories(active_only=False),
+            skills=catalog_service.list_skills(active_only=False),
+            services=catalog_service.list_services(active_only=False),
+            disputes=admin_service.list_disputes(),
+            refundable_payments=admin_service.list_refundable_payments(),
+            user_statuses=admin_service.VALID_USER_STATUSES,
+            dispute_statuses=admin_service.VALID_DISPUTE_STATUSES,
+        )
+
+    @app.post("/admin/users/<int:user_id>/status")
+    @role_required("Administrator")
+    def admin_update_user_status(user_id):
+        try:
+            admin_service.update_user_status(user_id, g.user["UserID"], form_value("status"))
+        except (ValueError, db.DatabaseError) as error:
+            flash(str(error), "error")
+        else:
+            flash("User account status updated.", "success")
+        return redirect(url_for("admin_dashboard"))
+
+    @app.post("/admin/categories")
+    @role_required("Administrator")
+    def admin_create_category():
+        name = form_value("category_name")
+        description = form_value("description")
+        try:
+            if not 1 <= len(name) <= 100 or len(description) > 500:
+                raise ValueError("Enter a category name (max 100 chars) and optional description (max 500 chars).")
+            admin_service.create_category(name, description)
+        except (ValueError, db.DatabaseError) as error:
+            flash(str(error), "error")
+        else:
+            flash("AI category added.", "success")
+        return redirect(url_for("admin_dashboard"))
+
+    @app.post("/admin/categories/<int:category_id>/toggle")
+    @role_required("Administrator")
+    def admin_toggle_category(category_id):
+        is_active = form_value("is_active") == "1"
+        try:
+            admin_service.toggle_category(category_id, is_active)
+        except db.DatabaseError as error:
+            flash(str(error), "error")
+        else:
+            flash("AI category updated.", "success")
+        return redirect(url_for("admin_dashboard"))
+
+    @app.post("/admin/skills")
+    @role_required("Administrator")
+    def admin_create_skill():
+        name = form_value("skill_name")
+        description = form_value("description")
+        try:
+            category_id = _parse_positive_int(form_value("category_id"), "category", minimum=1, maximum=1000000)
+            if not 1 <= len(name) <= 100 or len(description) > 500:
+                raise ValueError("Enter a skill name (max 100 chars) and optional description (max 500 chars).")
+            admin_service.create_skill(category_id, name, description)
+        except (ValueError, db.DatabaseError) as error:
+            flash(str(error), "error")
+        else:
+            flash("AI skill added.", "success")
+        return redirect(url_for("admin_dashboard"))
+
+    @app.post("/admin/skills/<int:skill_id>/toggle")
+    @role_required("Administrator")
+    def admin_toggle_skill(skill_id):
+        is_active = form_value("is_active") == "1"
+        try:
+            admin_service.toggle_skill(skill_id, is_active)
+        except db.DatabaseError as error:
+            flash(str(error), "error")
+        else:
+            flash("AI skill updated.", "success")
+        return redirect(url_for("admin_dashboard"))
+
+    @app.post("/admin/services/<int:service_id>/status")
+    @role_required("Administrator")
+    def admin_toggle_service(service_id):
+        try:
+            admin_service.admin_set_service_status(service_id, form_value("status"))
+        except (ValueError, db.DatabaseError) as error:
+            flash(str(error), "error")
+        else:
+            flash("AI service status updated.", "success")
+        return redirect(url_for("admin_dashboard"))
+
+    @app.post("/admin/disputes/<int:dispute_id>")
+    @role_required("Administrator")
+    def admin_update_dispute(dispute_id):
+        try:
+            admin_service.update_dispute(
+                dispute_id=dispute_id,
+                admin_user_id=g.user["UserID"],
+                new_status=form_value("status"),
+                resolution_notes=form_value("resolution_notes"),
+            )
+        except (ValueError, db.DatabaseError) as error:
+            flash(str(error), "error")
+        else:
+            flash("Dispute updated.", "success")
+        return redirect(url_for("admin_dashboard"))
+
+    @app.post("/admin/payments/<int:payment_id>/refund")
+    @role_required("Administrator")
+    def admin_refund_payment(payment_id):
+        try:
+            admin_service.refund_payment(payment_id, g.user["UserID"])
+        except db.DatabaseError as error:
+            flash(str(error), "error")
+        else:
+            flash("Simulated payment refunded.", "success")
+        return redirect(url_for("admin_dashboard"))
+
+    @app.get("/manager")
+    @role_required("Manager", "Administrator")
+    def manager_dashboard():
+        return render_template(
+            "manager.html",
+            analytics=admin_service.get_platform_analytics(),
+            freelancer_summaries=admin_service.list_freelancer_summaries(),
+            client_summaries=admin_service.list_client_summaries(),
+            project_payments=admin_service.list_project_payment_summaries(),
+        )
 
     return app
-
-
-def read_packages(form):
-    columns = [form.getlist(field) for field in ("package_name", "price", "delivery_days", "package_description")]
-    count = len(columns[0])
-    if not 1 <= count <= 3 or any(len(column) != count for column in columns):
-        raise ValueError("Provide one to three complete packages.")
-    packages = []
-    for number, fields in enumerate(zip(*columns), 1):
-        name, price, days, description = (field.strip() for field in fields)
-        if number > 1 and not any((name, price, days, description)):
-            continue
-        if not 1 <= len(name) <= 40 or not 1 <= len(description) <= 500:
-            raise ValueError(f"Enter a name and description for package {number}.")
-        if not re.fullmatch(r"[0-9]{1,7}(?:\.[0-9]{1,2})?", price) or Decimal(price) <= 0:
-            raise ValueError(f"Enter a positive price for package {number}, with up to two decimal places.")
-        if not re.fullmatch(r"[0-9]{1,3}", days) or not 1 <= int(days) <= 365:
-            raise ValueError(f"Enter a delivery time of 1 to 365 days for package {number}.")
-        packages.append(dict(id=len(packages) + 1, name=name, price=Decimal(price),
-                             delivery_days=int(days), description=description))
-    return packages
 
 
 app = create_app()
