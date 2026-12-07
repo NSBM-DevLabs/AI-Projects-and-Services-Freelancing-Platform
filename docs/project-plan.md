@@ -17,15 +17,17 @@ Reviews, payment screens, administrative operations, manager reports, and persis
 
 ### Database implementation
 
-The SQL Server implementation is present in `database/`. The schema comprises 18 tables, 149 attributes, four triggers, three user-defined functions, four views, and six stored procedures. The consolidated installer, `full_database_script.sql`, creates `AIFreelanceDB` and loads demonstration data. Preserve the existing six SQL scripts during documentation finalization.
+The SQL Server implementation is present in `database/`. The schema comprises 18 tables, 149 attributes, four triggers, three user-defined functions, four views, and six stored procedures. The consolidated installer, `full_database_script.sql`, creates `AIFreelanceDB` and loads demonstration data. Preserve the existing six SQL scripts during application integration.
 
 The database supports freelancer and client profiles, AI categories, skills and services, posted projects, project requirements, proposals, service requests, assignments, project status history, payments, reviews, and disputes. The design supports two assignment origins: an accepted proposal for a posted project or an accepted request for an AI service. Each project has at most one assignment.
 
 The design documentation in `docs/` includes the EER diagram, relational mapping, normalization analysis up to 3NF, and data dictionary. Use these documents and the SQL implementation as the basis for integration and coursework evidence.
 
-### Flask integration (pending)
+### Flask integration (connection layer complete)
 
-Integrate Flask with SQL Server using `pyodbc` and a suitable SQL Server ODBC driver. Retain the existing Flask and Jinja architecture where appropriate. Replace in-memory storage with database-backed operations and use the existing views and stored procedures for the workflows they implement.
+The reusable `db.py` connection layer is implemented and registered with Flask. Local tests on 7 December 2026 verified SQL Server connectivity, a temporary browser response, a parameterized matching procedure call, rollback, and committed-record persistence. See the [database integration guide](database-integration.md) for setup and handover instructions.
+
+The remaining application developers should integrate the existing routes with SQL Server using `pyodbc` and the configured ODBC driver. Retain the existing Flask and Jinja architecture where appropriate. Replace in-memory storage with database-backed operations and use the existing views and stored procedures for the workflows they implement.
 
 - Persist accounts, role-specific profiles, AI skills, and service listings. Enforce role permissions, record ownership, and input validation on the server.
 - Adapt the existing gig workflow to `AIService` and `ServiceRequest`. The database represents one price and delivery duration per service and has no separate package or request-reply field. Review the prototype interface against this model before integrating it; do not add database tables or fields without an agreed design change.
@@ -35,7 +37,7 @@ Integrate Flask with SQL Server using `pyodbc` and a suitable SQL Server ODBC dr
 - Provide appropriate administrative operations for accounts, categories, skills, services, and disputes, and manager reporting using the implemented views and functions.
 - Keep database connection settings outside source control. Use parameterized queries, appropriate database permissions, and transaction handling. Verify successful operations and rejected invalid operations, including unauthorized access.
 
-Flask remains an in-memory prototype until database integration has been implemented and tested. The presence of SQL scripts or the `pyodbc` dependency does not establish that the application is connected to SQL Server.
+The database connection layer is ready for handover; existing marketplace workflows remain in memory. Complete database-backed authentication before using session user IDs for database writes, then migrate and test each workflow. The connection tests do not establish full application integration.
 
 ## Phase 3 — UI polish and hosting
 

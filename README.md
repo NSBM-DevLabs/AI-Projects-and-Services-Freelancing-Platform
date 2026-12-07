@@ -5,10 +5,10 @@ A university group project for PUSL2019 - Information Management & Retrieval. Th
 ## Current implementation
 
 - Phase 1: The Flask marketplace prototype is complete. It supports account registration, freelancer profiles, gig listings, service requests, and accepted projects using in-memory data.
-- Phase 2: The SQL Server database is implemented, with 18 tables, 149 attributes, constraints, demonstration data, triggers, functions, views, and stored procedures. Flask integration is pending.
+- Phase 2: The SQL Server database is implemented, with 18 tables, 149 attributes, constraints, demonstration data, triggers, functions, views, and stored procedures. The Flask connection layer is implemented and tested; migration of the marketplace workflows is pending.
 - Phase 3: Interface refinement and optional hosting follow the database integration.
 
-The prototype and SQL Server database currently run independently. Changes made through the web interface are not saved to SQL Server.
+Flask can connect to SQL Server through `db.py`. The existing marketplace routes still use in-memory storage, so changes made through those pages are not saved to SQL Server. See the [database integration guide](docs/database-integration.md) for connection setup, test results, and the remaining integration work.
 
 ## Technology stack
 
@@ -20,7 +20,7 @@ The prototype and SQL Server database currently run independently. Changes made 
 | Werkzeug | Provides password hashing and verification. |
 | In-memory Python data | Stores prototype accounts, profiles, gigs, requests, and projects for the lifetime of the Flask process. |
 | Microsoft SQL Server and T-SQL | Implement the relational database, business rules, workflows, and reporting. The target environment is SQL Server 2025 Express. |
-| pyodbc | Included in [requirements.txt](requirements.txt) for the pending SQL Server integration. |
+| pyodbc | Provides SQL Server connectivity through [db.py](db.py) and is included in [requirements.txt](requirements.txt). |
 
 The prototype does not require Node.js, npm, or a frontend build step.
 
@@ -31,7 +31,7 @@ The prototype does not require Node.js, npm, or a frontend build step.
 - Internet access to download Python dependencies on the first setup.
 - SQL Server 2017 or later and SQL Server Management Studio (SSMS) for database installation and inspection.
 - Permission to create a database on the selected SQL Server instance.
-- A suitable SQL Server ODBC driver for the planned Flask integration.
+- ODBC Driver 18 for SQL Server for the tested local connection, and a Windows account with appropriate database permissions. Other authentication environments may require configuration changes.
 - Git if cloning the repository. A downloaded copy of the project also works.
 
 ## Run locally
@@ -60,9 +60,26 @@ Open [http://127.0.0.1:5000](http://127.0.0.1:5000). Stop the server with **Ctrl
 
 The commands use the virtual environment's Python directly, so activation is optional. The debug server is intended for local development only.
 
+### SQL Server connection settings (Windows)
+
+After installing the database, configure these settings in the same PowerShell terminal used to start Flask:
+
+```powershell
+$env:DB_SERVER = ".\SQLEXPRESS"
+$env:DB_NAME = "AIFreelanceDB"
+$env:DB_DRIVER = "ODBC Driver 18 for SQL Server"
+$env:DB_TRUST_CERTIFICATE = "yes"
+
+.\.venv\Scripts\python.exe -m flask --app app run --debug
+```
+
+Change the server name to match the local instance. The connection uses Windows Authentication and encryption. Enable certificate trust only for local development; use a trusted certificate and disable the exception elsewhere. The settings in [.env.example](.env.example) are a reference and are not loaded automatically. Repeat the PowerShell assignments when starting a new terminal. The tested configuration is Windows; the prototype startup commands for macOS and Linux do not establish SQL Server authentication on those systems.
+
+Use `AIFreelanceDB_Test` for isolated write tests. See the [database integration guide](docs/database-integration.md) for query examples and transaction handling.
+
 ## Database installation
 
-The scripts in [database/](database/) target `AIFreelanceDB`. Install the database separately from the current web application.
+The scripts in [database/](database/) target `AIFreelanceDB`. Install the database before using database-backed application operations.
 
 ### Complete installation (recommended)
 
@@ -116,7 +133,7 @@ The design documentation in [docs/](docs/) explains the relational structure, no
 
 ## Configuration and demo data
 
-The prototype generates a session secret automatically for local use. Set `SECRET_KEY` in the process environment to supply a consistent secret. Keep real secrets and future database connection settings out of Git.
+The prototype generates a session secret automatically for local use. Set `SECRET_KEY` in the process environment to supply a consistent secret. Keep real secrets and machine-specific connection settings out of Git.
 
 Restarting Flask or triggering the debug reloader clears signup accounts, new gigs, requests, and projects. Each new process restores the prototype's sample listings and accounts. SQL Server records are stored independently and are not affected by restarting Flask.
 
@@ -155,6 +172,8 @@ To try publishing a gig with one to three packages, choose **Become a Freelancer
 | Path | Purpose |
 | --- | --- |
 | [app.py](app.py) | Flask routes, account and session handling, validation, and hiring workflows. |
+| [db.py](db.py) | SQL Server connection settings, application-context connection reuse, and cleanup. |
+| [.env.example](.env.example) | Reference settings for local database connectivity. |
 | [marketplace.py](marketplace.py) | In-memory records and prototype sample data. |
 | [templates/](templates/) | Jinja layouts and pages. |
 | [static/](static/) | Site CSS and the package form script. |
@@ -164,6 +183,7 @@ To try publishing a gig with one to three packages, choose **Become a Freelancer
 | [docs/relational_schema.md](docs/relational_schema.md) | Relational mapping and design assumptions. |
 | [docs/normalization.md](docs/normalization.md) | Normalization analysis up to 3NF. |
 | [docs/data_dictionary.xlsx](docs/data_dictionary.xlsx) | Table, column, relationship, and business rule definitions. |
+| [docs/database-integration.md](docs/database-integration.md) | Connection setup, SQL object reference, integration requirements, and test results. |
 | [docs/project-plan.md](docs/project-plan.md) | Project scope, implementation phases, and coursework requirements. |
 | [docs/original-coursework-overview.md](docs/original-coursework-overview.md) | Original coursework reference. |
 | [requirements.txt](requirements.txt) | Python dependencies. |
@@ -171,6 +191,6 @@ To try publishing a gig with one to three packages, choose **Become a Freelancer
 
 ## Remaining work
 
-Integrate Flask with SQL Server using parameterized database operations, existing stored procedures and views, and appropriate access controls. Extend the prototype to support posted projects, proposals, project tracking, payments, reviews, administrative operations, and manager reporting.
+Use the tested connection layer to migrate the remaining Flask routes to SQL Server. Replace prototype authentication before using session user IDs for database writes. Use parameterized operations, existing stored procedures and views, and appropriate access controls. Extend the prototype to support posted projects, proposals, project tracking, payments, reviews, administrative operations, and manager reporting.
 
-Complete integration testing and capture coursework evidence from the implemented system. Interface refinement and optional hosting follow the core integration work. See the [project plan](docs/project-plan.md) for the agreed scope and phase boundaries.
+The connection, temporary browser response, read-only stored procedure call, rollback, and committed-record persistence tests passed locally on 7 December 2026. These checks verify the connection layer, not the complete application. Complete workflow integration testing and capture coursework evidence from the implemented system. Interface refinement and optional hosting follow the core integration work. See the [project plan](docs/project-plan.md) for the agreed scope and phase boundaries.

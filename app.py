@@ -11,6 +11,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from marketplace import Marketplace
 
+import db
+
 
 def create_app():
     app = Flask(__name__)
@@ -19,8 +21,12 @@ def create_app():
         SESSION_COOKIE_SAMESITE="Lax",
         MAX_CONTENT_LENGTH=64 * 1024,
     )
+
+    db.init_app(app)
+
     store = Marketplace()
     store.seed()
+
 
     def csrf_token():
         if "csrf_token" not in session:

@@ -4,9 +4,9 @@ Read [README.md](README.md) for setup and [the project plan](docs/project-plan.m
 
 ## Project scope
 
-- Work within the requested phase. Phase 1 is the completed in-memory MVP. Phase 2 includes the implemented SQL Server database and the pending Flask integration. Phase 3 covers UI refinement and optional hosting.
+- Work within the requested phase. Phase 1 is the completed in-memory MVP. Phase 2 includes the implemented SQL Server database, the tested Flask connection layer, and the pending migration of application workflows. Phase 3 covers UI refinement and optional hosting.
 - Retain Flask and Jinja with plain HTML, CSS, and JavaScript. Keep the project npm-free unless the owner agrees to a change.
-- Use `pyodbc` for SQL Server integration. Keep database access separate from route handling and presentation where practical.
+- Use `pyodbc` for SQL Server integration. Reuse the connection module in `db.py` and the guidance in [database-integration.md](docs/database-integration.md). Keep database access separate from route handling and presentation where practical.
 - Treat the implemented database as the basis for integration. Adapt the prototype's package and request-reply features to the existing schema rather than introducing unapproved database changes.
 - Do not describe a planned feature as implemented until it has been implemented and verified.
 
@@ -20,13 +20,13 @@ Read [README.md](README.md) for setup and [the project plan](docs/project-plan.m
 
 ## Database integration and integrity
 
-- Preserve all six existing SQL scripts during documentation finalization. Do not change the schema, business rules, sample data, or SQL objects without discussing the change with the owner.
+- Preserve all six verified SQL scripts during application integration. Do not change the schema, business rules, sample data, or SQL objects without discussing the change with the owner.
 - Read the relevant SQL definitions and design documentation before integrating a workflow. Use the existing stored procedures for proposal acceptance, service request acceptance, payment recording, status changes, freelancer matching, and refunds. Use the existing views and functions for reporting and calculations where applicable.
-- Use parameterized SQL queries. Keep connection settings and real credentials outside source control, and use appropriate database permissions.
-- Validate input, account status, roles, and record ownership on the server. Derive the acting user from the authenticated session, not from submitted form values. Preserve password hashing and CSRF protection.
+- Use parameterized SQL queries and request-scoped connections through `db.get_db()`. Commit successful writes explicitly and roll back failures; teardown must not commit. Keep connection settings and real credentials outside source control, and use appropriate database permissions.
+- Validate input, account status, roles, and record ownership on the server. Migrate prototype authentication before using session IDs for database writes. Derive the acting user from the authenticated database-backed session, not from submitted form values. Preserve password hashing and CSRF protection.
 - Respect the existing transaction and session context handling in the SQL objects. Handle errors and rollbacks correctly, and prevent session user context from leaking between requests. Do not bypass database constraints or triggers.
 - Use decimal values for monetary calculations and follow the database's payment, refund, and review rules. Payments are simulated; do not collect real payment credentials.
-- Coordinate database installation and SSMS evidence with the owner. Use the disposable `AIFreelanceDB_Test` database for destructive testing. Never reset or drop `AIFreelanceDB` as part of routine development.
+- Coordinate database installation and SSMS evidence with the owner. Use the disposable `AIFreelanceDB_Test` database for destructive testing. Retain the verified baseline backup outside source control. Never reset or drop `AIFreelanceDB` as part of routine development.
 
 ## Verification and Git workflow
 
