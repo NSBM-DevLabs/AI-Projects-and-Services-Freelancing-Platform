@@ -39,7 +39,7 @@ def list_skills(active_only=True):
     )
 
 
-def list_services(category_id=None, search=None, freelancer_id=None, active_only=True):
+def list_services(category_id=None, search=None, freelancer_id=None, active_only=True, *, limit=None):
     """List AI services with optional category, keyword, and freelancer filters."""
     conditions = []
     params = []
@@ -59,11 +59,15 @@ def list_services(category_id=None, search=None, freelancer_id=None, active_only
         conditions.append("(s.Title LIKE ? OR s.Description LIKE ? OR c.CategoryName LIKE ?)")
         params.extend([like_value, like_value, like_value])
 
+    top_sql = "TOP (?) " if limit is not None else ""
+    if limit is not None:
+        params.insert(0, limit)
+
     where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
 
     return db.fetch_all(
         f"""
-        SELECT
+        SELECT {top_sql}
             s.ServiceID,
             s.FreelancerID,
             s.CategoryID,

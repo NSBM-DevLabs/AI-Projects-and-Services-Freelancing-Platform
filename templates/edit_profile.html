@@ -1,9 +1,22 @@
 {% extends "base.html" %}
 {% block title %}Edit profile{% endblock %}
 {% block content %}
-<div class="stack">
+<div class="profile-layout">
+    <aside class="uk-card panel profile-sidebar stack" aria-labelledby="account-name">
+        <span class="dashboard-avatar" aria-hidden="true">{{ current_user.FullName[0]|upper }}</span>
+        <div>
+            <h2 id="account-name">{{ current_user.FullName }}</h2>
+            <p class="muted">{{ current_user.Email }}</p>
+        </div>
+        <div><span class="uk-label badge">{{ current_user.RoleName }}</span></div>
+        <a class="uk-btn uk-btn-default" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+        {% if current_user.RoleName == 'Freelancer' %}
+        <a href="{{ url_for('public_profile', freelancer_id=current_user.FreelancerID) }}">View public profile</a>
+        {% endif %}
+    </aside>
+    <div class="stack profile-main">
     {% if current_user.RoleName == 'Freelancer' %}
-    <section class="form-panel stack">
+    <section class="uk-card panel profile-form stack">
         <header>
             <h1>Edit freelancer profile</h1>
             <p class="muted">Clients see these details on your public profile and service pages.</p>
@@ -13,53 +26,53 @@
             <div class="split-fields">
                 <div class="field">
                     <label for="first_name">First name</label>
-                    <input id="first_name" name="first_name" maxlength="50" required value="{{ request.form.get('first_name', profile.FirstName) }}">
+                    <input class="uk-input" id="first_name" name="first_name" maxlength="50" required value="{{ request.form.get('first_name', profile.FirstName) }}">
                 </div>
                 <div class="field">
                     <label for="last_name">Last name</label>
-                    <input id="last_name" name="last_name" maxlength="50" required value="{{ request.form.get('last_name', profile.LastName) }}">
+                    <input class="uk-input" id="last_name" name="last_name" maxlength="50" required value="{{ request.form.get('last_name', profile.LastName) }}">
                 </div>
             </div>
             <div class="split-fields">
                 <div class="field">
                     <label for="country">Country</label>
-                    <input id="country" name="country" maxlength="100" value="{{ request.form.get('country', profile.Country or '') }}">
+                    <input class="uk-input" id="country" name="country" maxlength="100" value="{{ request.form.get('country', profile.Country or '') }}">
                 </div>
                 <div class="field">
                     <label for="phone_number">Phone number</label>
-                    <input id="phone_number" name="phone_number" maxlength="25" value="{{ request.form.get('phone_number', profile.PhoneNumber or '') }}">
+                    <input class="uk-input" id="phone_number" name="phone_number" maxlength="25" value="{{ request.form.get('phone_number', profile.PhoneNumber or '') }}">
                 </div>
             </div>
             <div class="split-fields">
                 <div class="field">
                     <label for="professional_title">Professional title</label>
-                    <input id="professional_title" name="professional_title" maxlength="150" value="{{ request.form.get('professional_title', profile.ProfessionalTitle or '') }}">
+                    <input class="uk-input" id="professional_title" name="professional_title" maxlength="150" value="{{ request.form.get('professional_title', profile.ProfessionalTitle or '') }}">
                 </div>
                 <div class="field">
                     <label for="years_of_experience">Years of experience</label>
-                    <input id="years_of_experience" name="years_of_experience" type="number" min="0" max="80" value="{{ request.form.get('years_of_experience', profile.YearsOfExperience) }}">
+                    <input class="uk-input" id="years_of_experience" name="years_of_experience" type="number" min="0" max="80" value="{{ request.form.get('years_of_experience', profile.YearsOfExperience) }}">
                 </div>
             </div>
             <div class="field">
                 <label for="biography">Biography</label>
-                <textarea id="biography" name="biography" rows="5" maxlength="3000">{{ request.form.get('biography', profile.Biography or '') }}</textarea>
+                <textarea class="uk-textarea" id="biography" name="biography" rows="5" maxlength="3000">{{ request.form.get('biography', profile.Biography or '') }}</textarea>
             </div>
             <div class="field">
                 <label for="portfolio_url">Portfolio URL</label>
-                <input id="portfolio_url" name="portfolio_url" maxlength="500" value="{{ request.form.get('portfolio_url', profile.PortfolioURL or '') }}">
+                <input class="uk-input" id="portfolio_url" name="portfolio_url" maxlength="500" value="{{ request.form.get('portfolio_url', profile.PortfolioURL or '') }}">
             </div>
             <label class="checkbox-row">
-                <input type="checkbox" name="is_available" value="1" {% if profile.IsAvailable %}checked{% endif %}>
+                <input class="uk-checkbox" type="checkbox" name="is_available" value="1" {% if profile.IsAvailable %}checked{% endif %}>
                 <span>Available for new projects and service requests</span>
             </label>
             <div class="actions">
-                <button class="button" type="submit">Save profile</button>
+                <button class="uk-btn uk-btn-primary" type="submit">Save profile</button>
                 <a href="{{ url_for('dashboard') }}">Back to dashboard</a>
             </div>
         </form>
     </section>
 
-    <section class="form-panel panel stack">
+    <section class="uk-card panel profile-form stack">
         <h2>Manage AI skills</h2>
         {% if freelancer_skills %}
         <div class="stack">
@@ -68,7 +81,7 @@
                 <span><strong>{{ skill.SkillName }}</strong> ({{ skill.CategoryName }}) · {{ skill.ProficiencyLevel }} · {{ skill.YearsOfExperience }} yrs</span>
                 <form method="post" action="{{ url_for('remove_freelancer_skill', skill_id=skill.SkillID) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="button button-secondary">Remove</button>
+                    <button type="submit" class="uk-btn uk-btn-default">Remove</button>
                 </form>
             </div>
             {% endfor %}
@@ -81,7 +94,7 @@
             <div class="split-fields">
                 <div class="field">
                     <label for="skill_id">Skill</label>
-                    <select id="skill_id" name="skill_id" required>
+                    <select class="uk-select" id="skill_id" name="skill_id" required>
                         <option value="">Choose a skill</option>
                         {% for sk in all_skills %}
                         <option value="{{ sk.SkillID }}">{{ sk.SkillName }} ({{ sk.CategoryName }})</option>
@@ -90,7 +103,7 @@
                 </div>
                 <div class="field">
                     <label for="proficiency_level">Proficiency</label>
-                    <select id="proficiency_level" name="proficiency_level" required>
+                    <select class="uk-select" id="proficiency_level" name="proficiency_level" required>
                         {% for level in proficiency_levels %}
                         <option value="{{ level }}">{{ level }}</option>
                         {% endfor %}
@@ -98,15 +111,15 @@
                 </div>
                 <div class="field">
                     <label for="skill_years">Years</label>
-                    <input id="skill_years" name="years_of_experience" type="number" min="0" max="80" value="1" required>
+                    <input class="uk-input" id="skill_years" name="years_of_experience" type="number" min="0" max="80" value="1" required>
                 </div>
             </div>
-            <div><button class="button button-secondary" type="submit">Add or update skill</button></div>
+            <div><button class="uk-btn uk-btn-default" type="submit">Add or update skill</button></div>
         </form>
     </section>
 
     {% else %}
-    <section class="form-panel stack">
+    <section class="uk-card panel profile-form stack">
         <header>
             <h1>Edit client profile</h1>
             <p class="muted">Update your contact and organization details.</p>
@@ -116,57 +129,58 @@
             <div class="split-fields">
                 <div class="field">
                     <label for="first_name">First name</label>
-                    <input id="first_name" name="first_name" maxlength="50" required value="{{ request.form.get('first_name', profile.FirstName) }}">
+                    <input class="uk-input" id="first_name" name="first_name" maxlength="50" required value="{{ request.form.get('first_name', profile.FirstName) }}">
                 </div>
                 <div class="field">
                     <label for="last_name">Last name</label>
-                    <input id="last_name" name="last_name" maxlength="50" required value="{{ request.form.get('last_name', profile.LastName) }}">
+                    <input class="uk-input" id="last_name" name="last_name" maxlength="50" required value="{{ request.form.get('last_name', profile.LastName) }}">
                 </div>
             </div>
             <div class="split-fields">
                 <div class="field">
                     <label for="country">Country</label>
-                    <input id="country" name="country" maxlength="100" value="{{ request.form.get('country', profile.Country or '') }}">
+                    <input class="uk-input" id="country" name="country" maxlength="100" value="{{ request.form.get('country', profile.Country or '') }}">
                 </div>
                 <div class="field">
                     <label for="phone_number">Phone number</label>
-                    <input id="phone_number" name="phone_number" maxlength="25" value="{{ request.form.get('phone_number', profile.PhoneNumber or '') }}">
+                    <input class="uk-input" id="phone_number" name="phone_number" maxlength="25" value="{{ request.form.get('phone_number', profile.PhoneNumber or '') }}">
                 </div>
             </div>
             <div class="split-fields">
                 <div class="field">
                     <label for="client_type">Client type</label>
                     {% set selected_type = request.form.get('client_type', profile.ClientType) %}
-                    <select id="client_type" name="client_type">
+                    <select class="uk-select" id="client_type" name="client_type">
                         <option value="Individual" {% if selected_type == 'Individual' %}selected{% endif %}>Individual</option>
                         <option value="Organization" {% if selected_type == 'Organization' %}selected{% endif %}>Organization</option>
                     </select>
                 </div>
                 <div class="field">
                     <label for="organization_name">Organization name (required for organizations)</label>
-                    <input id="organization_name" name="organization_name" maxlength="150" value="{{ request.form.get('organization_name', profile.OrganizationName or '') }}">
+                    <input class="uk-input" id="organization_name" name="organization_name" maxlength="150" value="{{ request.form.get('organization_name', profile.OrganizationName or '') }}">
                 </div>
             </div>
             <div class="split-fields">
                 <div class="field">
                     <label for="industry">Industry</label>
-                    <input id="industry" name="industry" maxlength="100" value="{{ request.form.get('industry', profile.Industry or '') }}">
+                    <input class="uk-input" id="industry" name="industry" maxlength="100" value="{{ request.form.get('industry', profile.Industry or '') }}">
                 </div>
                 <div class="field">
                     <label for="website_url">Website URL</label>
-                    <input id="website_url" name="website_url" maxlength="500" value="{{ request.form.get('website_url', profile.WebsiteURL or '') }}">
+                    <input class="uk-input" id="website_url" name="website_url" maxlength="500" value="{{ request.form.get('website_url', profile.WebsiteURL or '') }}">
                 </div>
             </div>
             <div class="field">
                 <label for="description">Description</label>
-                <textarea id="description" name="description" rows="4" maxlength="2000">{{ request.form.get('description', profile.Description or '') }}</textarea>
+                <textarea class="uk-textarea" id="description" name="description" rows="4" maxlength="2000">{{ request.form.get('description', profile.Description or '') }}</textarea>
             </div>
             <div class="actions">
-                <button class="button" type="submit">Save profile</button>
+                <button class="uk-btn uk-btn-primary" type="submit">Save profile</button>
                 <a href="{{ url_for('dashboard') }}">Back to dashboard</a>
             </div>
         </form>
     </section>
     {% endif %}
+    </div>
 </div>
 {% endblock %}

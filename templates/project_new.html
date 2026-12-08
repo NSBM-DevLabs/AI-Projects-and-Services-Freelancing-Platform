@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Post an AI Project{% endblock %}
 {% block content %}
-<section class="form-panel stack">
+<section class="uk-card panel form-panel stack marketplace-form">
     <header>
         <h1>Post an AI project</h1>
         <p class="muted">Describe your project scope, budget, deadline, requirements, and required AI skills.</p>
@@ -10,11 +10,11 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field">
             <label for="title">Project title</label>
-            <input id="title" name="title" maxlength="200" required value="{{ request.form.get('title', '') }}">
+            <input class="uk-input" id="title" name="title" maxlength="200" required value="{{ request.form.get('title', '') }}">
         </div>
         <div class="field">
             <label for="category_id">AI category</label>
-            <select id="category_id" name="category_id" required>
+            <select class="uk-select" id="category_id" name="category_id" required>
                 <option value="">Choose a category</option>
                 {% for cat in categories %}
                 <option value="{{ cat.CategoryID }}" {% if request.form.get('category_id') == cat.CategoryID|string %}selected{% endif %}>{{ cat.CategoryName }}</option>
@@ -24,44 +24,44 @@
         <div class="split-fields">
             <div class="field">
                 <label for="budget">Budget (USD)</label>
-                <input id="budget" name="budget" type="number" min="0.01" max="9999999.99" step="0.01" required value="{{ request.form.get('budget', '') }}">
+                <input class="uk-input" id="budget" name="budget" type="number" min="0.01" max="9999999.99" step="0.01" required value="{{ request.form.get('budget', '') }}">
             </div>
             <div class="field">
                 <label for="deadline">Deadline (UTC)</label>
-                <input id="deadline" name="deadline" type="date" required value="{{ request.form.get('deadline', '') }}">
+                <input class="uk-input" id="deadline" name="deadline" type="date" required value="{{ request.form.get('deadline', '') }}">
             </div>
         </div>
         <div class="field">
             <label for="description">Project description</label>
-            <textarea id="description" name="description" rows="5" maxlength="5000" required>{{ request.form.get('description', '') }}</textarea>
+            <textarea class="uk-textarea" id="description" name="description" rows="5" maxlength="5000" required>{{ request.form.get('description', '') }}</textarea>
         </div>
 
-        <section class="panel stack" data-requirements>
+        <section class="uk-card panel stack" data-requirements>
             <h2>Project requirements (optional)</h2>
             {% for index in range(3) %}
             <fieldset class="stack" data-req-row {% if index > 0 %}hidden{% endif %}>
                 <legend>Requirement {{ index + 1 }}</legend>
                 <div class="field">
                     <label for="req-title-{{ index }}">Title</label>
-                    <input id="req-title-{{ index }}" name="requirement_title" maxlength="200">
+                    <input class="uk-input" id="req-title-{{ index }}" name="requirement_title" maxlength="200">
                 </div>
                 <div class="field">
                     <label for="req-desc-{{ index }}">Details</label>
-                    <textarea id="req-desc-{{ index }}" name="requirement_description" rows="2" maxlength="2000"></textarea>
+                    <textarea class="uk-textarea" id="req-desc-{{ index }}" name="requirement_description" rows="2" maxlength="2000"></textarea>
                 </div>
                 <label class="checkbox-row">
-                    <input type="checkbox" name="requirement_mandatory" value="{{ index }}" checked>
+                    <input class="uk-checkbox" type="checkbox" name="requirement_mandatory" value="{{ index }}" checked>
                     <span>Mandatory requirement</span>
                 </label>
                 {% if index > 0 %}
-                <div><button type="button" class="button button-secondary" data-remove-req hidden>Remove requirement</button></div>
+                <div><button type="button" class="uk-btn uk-btn-default" data-remove-req hidden>Remove requirement</button></div>
                 {% endif %}
             </fieldset>
             {% endfor %}
-            <div><button type="button" class="button button-secondary" data-add-req hidden>Add requirement</button></div>
+            <div><button type="button" class="uk-btn uk-btn-default" data-add-req hidden>Add requirement</button></div>
         </section>
 
-        <section class="panel stack" data-skills>
+        <section class="uk-card panel stack" data-skills>
             <h2>Required AI skills (optional, enables skill matching)</h2>
             {% for index in range(4) %}
             <fieldset class="stack" data-skill-row {% if index > 0 %}hidden{% endif %}>
@@ -69,7 +69,7 @@
                 <div class="split-fields">
                     <div class="field">
                         <label for="skill-{{ index }}">AI skill</label>
-                        <select id="skill-{{ index }}" name="skill_id">
+                        <select class="uk-select" id="skill-{{ index }}" name="skill_id">
                             <option value="">None</option>
                             {% for sk in skills %}
                             <option value="{{ sk.SkillID }}">{{ sk.SkillName }} ({{ sk.CategoryName }})</option>
@@ -78,7 +78,7 @@
                     </div>
                     <div class="field">
                         <label for="prof-{{ index }}">Minimum proficiency</label>
-                        <select id="prof-{{ index }}" name="skill_proficiency">
+                        <select class="uk-select" id="prof-{{ index }}" name="skill_proficiency">
                             {% for level in proficiency_levels %}
                             <option value="{{ level }}">{{ level }}</option>
                             {% endfor %}
@@ -86,19 +86,19 @@
                     </div>
                 </div>
                 <label class="checkbox-row">
-                    <input type="checkbox" name="skill_mandatory" value="{{ index }}" checked>
+                    <input class="uk-checkbox" type="checkbox" name="skill_mandatory" value="{{ index }}" checked>
                     <span>Mandatory skill</span>
                 </label>
                 {% if index > 0 %}
-                <div><button type="button" class="button button-secondary" data-remove-skill hidden>Remove skill</button></div>
+                <div><button type="button" class="uk-btn uk-btn-default" data-remove-skill hidden>Remove skill</button></div>
                 {% endif %}
             </fieldset>
             {% endfor %}
-            <div><button type="button" class="button button-secondary" data-add-skill hidden>Add skill</button></div>
+            <div><button type="button" class="uk-btn uk-btn-default" data-add-skill hidden>Add skill</button></div>
         </section>
 
         <div class="actions">
-            <button class="button" type="submit">Publish project</button>
+            <button class="uk-btn uk-btn-primary" type="submit">Publish project</button>
             <a href="{{ url_for('dashboard') }}">Back to dashboard</a>
         </div>
     </form>

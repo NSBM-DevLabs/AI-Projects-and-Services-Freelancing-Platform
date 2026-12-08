@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Browse AI Services · AI Projects and Services{% endblock %}
 {% block content %}
-<header class="page-heading">
+<header class="page-heading marketplace-heading">
     <h1>Browse AI services</h1>
     <p class="muted">Explore fixed-price AI services offered by specialized freelancers.</p>
 </header>
-<form method="get" action="{{ url_for('services') }}" class="filter-bar panel">
+<form method="get" action="{{ url_for('services') }}" class="uk-card filter-bar panel">
     <div class="field">
         <label for="q">Search</label>
-        <input id="q" name="q" maxlength="100" placeholder="Search title, category, or description" value="{{ search }}">
+        <input class="uk-input" id="q" name="q" maxlength="100" placeholder="Search title, category, or description" value="{{ search }}">
     </div>
     <div class="field">
         <label for="category">AI category</label>
-        <select id="category" name="category">
+        <select class="uk-select" id="category" name="category">
             <option value="">All categories</option>
             {% for cat in categories %}
             <option value="{{ cat.CategoryID }}" {% if selected_category == cat.CategoryID %}selected{% endif %}>{{ cat.CategoryName }}</option>
@@ -20,7 +20,7 @@
         </select>
     </div>
     <div class="actions">
-        <button class="button" type="submit">Filter</button>
+        <button class="uk-btn uk-btn-primary" type="submit">Filter</button>
         {% if search or selected_category %}
         <a href="{{ url_for('services') }}">Clear</a>
         {% endif %}

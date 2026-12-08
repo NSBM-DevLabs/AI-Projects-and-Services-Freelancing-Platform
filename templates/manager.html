@@ -1,53 +1,59 @@
 {% extends "base.html" %}
 {% block title %}Manager Reports · AI Projects and Services{% endblock %}
 {% block content %}
-<div class="stack">
-    <header class="page-heading">
+<div class="dashboard-layout">
+    <nav class="uk-card panel dashboard-nav" aria-label="Report sections">
+        <a href="#freelancers">Freelancers</a>
+        <a href="#clients">Clients</a>
+        <a href="#financials">Project financials</a>
+    </nav>
+    <div class="stack dashboard-content">
+    <header class="page-heading marketplace-heading">
         <h1>Manager analytics &amp; reports</h1>
-        <p class="muted">Live metrics powered by SQL Server reporting views and user-defined functions.</p>
+        <p class="muted">Track marketplace activity and simulated payments.</p>
     </header>
 
     {% if analytics %}
     <section class="stats-grid">
-        <article class="panel">
+        <article class="uk-card panel">
             <p class="muted">Active users</p>
             <p class="stat-value">{{ analytics.ActiveUsers }} / {{ analytics.TotalUsers }}</p>
         </article>
-        <article class="panel">
+        <article class="uk-card panel">
             <p class="muted">Active AI services</p>
             <p class="stat-value">{{ analytics.ActiveServices }} / {{ analytics.TotalServices }}</p>
         </article>
-        <article class="panel">
+        <article class="uk-card panel">
             <p class="muted">Projects (Completed / Total)</p>
             <p class="stat-value">{{ analytics.CompletedProjects }} / {{ analytics.TotalProjects }}</p>
         </article>
-        <article class="panel">
+        <article class="uk-card panel">
             <p class="muted">Total paid volume</p>
             <p class="stat-value">USD {{ "%.2f"|format(analytics.TotalPaid) }}</p>
         </article>
-        <article class="panel">
+        <article class="uk-card panel">
             <p class="muted">Platform revenue (10%)</p>
             <p class="stat-value">USD {{ "%.2f"|format(analytics.PlatformRevenue) }}</p>
         </article>
-        <article class="panel">
+        <article class="uk-card panel">
             <p class="muted">Outstanding balance</p>
             <p class="stat-value">USD {{ "%.2f"|format(analytics.OutstandingBalance) }}</p>
         </article>
-        <article class="panel">
+        <article class="uk-card panel">
             <p class="muted">Refunded volume</p>
             <p class="stat-value">USD {{ "%.2f"|format(analytics.RefundedAmount) }}</p>
         </article>
-        <article class="panel">
+        <article class="uk-card panel">
             <p class="muted">Unresolved disputes</p>
             <p class="stat-value">{{ analytics.UnresolvedDisputes }} / {{ analytics.TotalDisputes }}</p>
         </article>
     </section>
     {% endif %}
 
-    <section class="panel stack">
-        <h2>Freelancer performance (vw_FreelancerProjectSummary)</h2>
+    <section class="uk-card panel stack">
+        <h2 id="freelancers">Freelancers</h2>
         <div class="table-wrap">
-            <table>
+            <table class="uk-table uk-table-divider">
                 <thead>
                     <tr>
                         <th>Freelancer</th>
@@ -76,10 +82,10 @@
         </div>
     </section>
 
-    <section class="panel stack">
-        <h2>Client activity (vw_ClientProjectSummary)</h2>
+    <section class="uk-card panel stack">
+        <h2 id="clients">Clients</h2>
         <div class="table-wrap">
-            <table>
+            <table class="uk-table uk-table-divider">
                 <thead>
                     <tr>
                         <th>Client</th>
@@ -108,10 +114,10 @@
         </div>
     </section>
 
-    <section class="panel stack">
-        <h2>Project financials (vw_ProjectPaymentSummary)</h2>
+    <section class="uk-card panel stack">
+        <h2 id="financials">Project financials</h2>
         <div class="table-wrap">
-            <table>
+            <table class="uk-table uk-table-divider">
                 <thead>
                     <tr>
                         <th>Project</th>
@@ -128,7 +134,7 @@
                     <tr>
                         <td><a href="{{ url_for('project_detail', project_id=p.ProjectID) }}">{{ p.ProjectTitle }}</a></td>
                         <td>{{ p.ProjectType }}</td>
-                        <td><span class="badge">{{ p.ProjectStatus }}</span></td>
+                        <td><span class="uk-label badge">{{ p.ProjectStatus }}</span></td>
                         <td>{% if p.AgreedAmount is not none %}USD {{ "%.2f"|format(p.AgreedAmount) }}{% else %}—{% endif %}</td>
                         <td>{% if p.TotalPaid is not none %}USD {{ "%.2f"|format(p.TotalPaid) }}{% else %}—{% endif %}</td>
                         <td>{% if p.PlatformCommission is not none %}USD {{ "%.2f"|format(p.PlatformCommission) }}{% else %}—{% endif %}</td>
@@ -139,5 +145,6 @@
             </table>
         </div>
     </section>
+    </div>
 </div>
 {% endblock %}
