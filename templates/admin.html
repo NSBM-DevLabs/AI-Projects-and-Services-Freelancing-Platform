@@ -157,7 +157,7 @@
                     <span>{{ cat.CategoryName }}</span>
                     <form method="post" action="{{ url_for('admin_toggle_category', category_id=cat.CategoryID) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="text-button" name="is_active" value="{{ '0' if cat.IsActive else '1' }}">
+                        <button type="submit" class="uk-btn uk-btn-default" name="is_active" value="{{ '0' if cat.IsActive else '1' }}">
                             {{ "Deactivate" if cat.IsActive else "Activate" }}
                         </button>
                     </form>
@@ -194,7 +194,7 @@
                     <span>{{ sk.SkillName }} <span class="muted">({{ sk.CategoryName }})</span></span>
                     <form method="post" action="{{ url_for('admin_toggle_skill', skill_id=sk.SkillID) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="text-button" name="is_active" value="{{ '0' if sk.IsActive else '1' }}">
+                        <button type="submit" class="uk-btn uk-btn-default" name="is_active" value="{{ '0' if sk.IsActive else '1' }}">
                             {{ "Deactivate" if sk.IsActive else "Activate" }}
                         </button>
                     </form>
@@ -206,25 +206,25 @@
 
     <section class="uk-card panel stack">
         <h2 id="moderation">AI services moderation</h2>
-        <div class="table-wrap">
-            <table class="uk-table uk-table-divider">
-                <thead>
-                    <tr>
-                        <th>Service</th>
-                        <th>Freelancer</th>
-                        <th>Price</th>
-                        <th>Status</th>
-                        <th>Action</th>
+        <div class="table-wrap records-wrap">
+            <table class="uk-table uk-table-divider records-table" role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader">Service</th>
+                        <th scope="col" role="columnheader">Freelancer</th>
+                        <th scope="col" role="columnheader">Price</th>
+                        <th scope="col" role="columnheader">Status</th>
+                        <th scope="col" role="columnheader">Action</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                     {% for svc in services %}
-                    <tr>
-                        <td><a href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
-                        <td>{{ svc.FreelancerName }}</td>
-                        <td>USD {{ "%.2f"|format(svc.Price) }}</td>
-                        <td><span class="uk-label badge">{{ svc.Status }}</span></td>
-                        <td>
+                    <tr role="row">
+                        <td role="cell"><a href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
+                        <td role="cell"><span class="record-label" aria-hidden="true">Freelancer</span>{{ svc.FreelancerName }}</td>
+                        <td role="cell"><span class="record-label" aria-hidden="true">Price</span>USD {{ "%.2f"|format(svc.Price) }}</td>
+                        <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="uk-label badge">{{ svc.Status }}</span></td>
+                        <td class="record-action-cell" role="cell">
                             <form method="post" action="{{ url_for('admin_toggle_service', service_id=svc.ServiceID) }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 {% if svc.Status == 'Active' %}
