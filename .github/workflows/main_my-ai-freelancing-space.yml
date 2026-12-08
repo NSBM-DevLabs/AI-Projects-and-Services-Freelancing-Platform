@@ -2,7 +2,7 @@
 # More GitHub Actions for Azure: https://github.com/Azure/actions
 # More info on Python, GitHub Actions, and Azure App Service: https://aka.ms/python-webapps-actions
 
-name: Build and deploy Python app to Azure Web App - My-AI-Freelancing-Space
+name: Build and deploy Python app to Azure Web App - my-ai-freelancing-space
 
 on:
   push:
@@ -50,27 +50,17 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     needs: build
-    permissions:
-      id-token: write #This is required for requesting the JWT
-      contents: read #This is required for actions/checkout
-
+    
     steps:
       - name: Download artifact from build job
         uses: actions/download-artifact@v4
         with:
           name: python-app
       
-      - name: Login to Azure
-        uses: azure/login@v2
-        with:
-          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_E312D2902BAB4E56B4E89DD189542D66 }}
-          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_B63FF182340E4D9D9EF0B9C60C774FB9 }}
-          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_972EA6D1AA0646B9A7B9024813F2C665 }}
-
       - name: 'Deploy to Azure Web App'
         uses: azure/webapps-deploy@v3
         id: deploy-to-webapp
         with:
-          app-name: 'My-AI-Freelancing-Space'
+          app-name: 'my-ai-freelancing-space'
           slot-name: 'Production'
-          
+          publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_F18E5D269CC846E3BF0A84603E268B5E }}
