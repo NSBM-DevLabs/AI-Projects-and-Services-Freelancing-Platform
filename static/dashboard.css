@@ -1,0 +1,230 @@
+.dashboard-layout {
+    display: grid;
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(1rem, 3vw, 2rem);
+}
+
+.dashboard-nav {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.55rem;
+    border-radius: 0.55rem;
+}
+
+.dashboard-nav a {
+    padding: 0.6rem 0.7rem;
+    color: var(--text);
+    text-decoration: none;
+    border-radius: 0.32rem;
+}
+
+.dashboard-nav a:hover,
+.dashboard-nav [aria-current="page"] {
+    background: var(--accent-surface);
+}
+
+.dashboard-nav [aria-current="page"] {
+    font-weight: 650;
+}
+
+.dashboard-content {
+    min-width: 0;
+    gap: 1.55rem;
+}
+
+.dashboard-content .page-heading {
+    gap: 1.15rem;
+    margin: 0;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.dashboard-content h1 {
+    font-size: clamp(1.75rem, 4vw, 2.65rem);
+}
+
+.dashboard-content h2 {
+    margin-bottom: 0;
+}
+
+.dashboard-identity {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+}
+
+.dashboard-avatar {
+    display: grid;
+    place-items: center;
+    flex: 0 0 4rem;
+    height: 4rem;
+    font-size: 1.4rem;
+    border-radius: 50%;
+    background: var(--accent-surface);
+    color: var(--accent-hover);
+    font-weight: 700;
+}
+
+.dashboard-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin: 0;
+}
+
+.dashboard-summary .panel {
+    padding: 0.8rem 1rem;
+    background: var(--accent-surface);
+}
+
+.dashboard-summary dt {
+    color: var(--muted);
+}
+
+.dashboard-summary dd {
+    margin: 0.2rem 0 0;
+    font-size: 1.45rem;
+    font-weight: 700;
+}
+
+.dashboard-content .panel {
+    border-radius: 0.55rem;
+}
+
+.dashboard-content .badge {
+    --uk-label-shadow: none;
+}
+
+.dashboard-content .status-pending {
+    background-color: #f6e8bc;
+    color: #000;
+    border-color: #e2cc8d;
+}
+
+.dashboard-content .status-in-progress {
+    background-color: #dcecf6;
+    color: #000;
+    border-color: #a8c8dc;
+}
+
+@media (max-width: 740px) {
+    .dashboard-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dashboard-nav {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .dashboard-summary .panel {
+        padding: 0.55rem;
+    }
+}
+
+.dashboard-content .workspace-heading {
+    padding: clamp(1rem, 3vw, 1.7rem);
+    border: 1px solid var(--border);
+    border-radius: 0.55rem;
+    background: var(--accent-surface);
+}
+
+.dashboard-content .workspace-card,
+.profile-main .panel,
+.profile-sidebar {
+    border-radius: 0.55rem;
+}
+
+.dashboard-content .workspace-section > h2 {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+    scroll-margin-top: 1rem;
+}
+
+.profile-layout {
+    display: grid;
+    grid-template-columns: minmax(15rem, 0.75fr) minmax(0, 2fr);
+    align-items: start;
+    gap: clamp(1rem, 4vw, 2.25rem);
+}
+
+.profile-sidebar {
+    background: var(--accent-surface);
+}
+
+.profile-sidebar,
+.dashboard-identity .dashboard-avatar {
+    outline: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+    outline-offset: 2px;
+}
+
+.profile-sidebar h1 {
+    font-size: clamp(1.65rem, 3vw, 2.25rem);
+}
+
+.profile-sidebar .dashboard-avatar {
+    width: 5rem;
+    height: 5rem;
+    background: var(--surface);
+    font-size: 1.8rem;
+}
+
+.profile-sidebar .uk-btn {
+    justify-self: start;
+}
+
+.profile-main {
+    min-width: 0;
+    gap: 1.35rem;
+}
+
+.profile-main h2 {
+    margin-bottom: 0;
+}
+
+.profile-facts {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.profile-facts > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.3rem 0.65rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
+}
+
+.profile-facts dt {
+    color: var(--muted);
+}
+
+.profile-facts dd {
+    margin: 0;
+}
+
+.profile-skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.profile-form header h1 {
+    font-size: clamp(1.65rem, 3vw, 2.3rem);
+}
+
+.profile-form header p {
+    margin-top: 0.45rem;
+}
+
+@media (max-width: 740px) {
+    .profile-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

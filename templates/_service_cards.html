@@ -1,8 +1,14 @@
 {% if services %}
+    {% set catalog_page = request.endpoint == 'services' %}
+    {% set photos = {'Natural Language Processing': 'classifier.webp', 'Computer Vision': 'vision.webp', 'Data Analytics': 'analytics.webp'} %}
     <div class="grid gig-grid">
         {% for service in services %}
-            <article class="panel gig-card stack">
-                <p class="category">{{ service.CategoryName }}</p>
+            <article class="uk-card panel gig-card stack{% if catalog_page %} catalog-service{% endif %}">
+                {% if catalog_page %}
+                <img class="catalog-photo" src="{{ url_for('static', filename='images/' ~ photos.get(service.CategoryName, 'workspace.webp')) }}"
+                     alt="" loading="lazy" width="900" height="560">
+                {% endif %}
+                <p class="uk-label category">{{ service.CategoryName }}</p>
                 <h2><a href="{{ url_for('service_detail', service_id=service.ServiceID) }}">{{ service.Title }}</a></h2>
                 <p class="muted">{{ service.Description|truncate(150) }}</p>
                 <p class="muted">
@@ -15,6 +21,10 @@
                     <a href="{{ url_for('public_profile', freelancer_id=service.FreelancerID) }}">{{ service.FreelancerName }}</a>
                     <span><strong>USD {{ "%.2f"|format(service.Price) }}</strong></span>
                 </div>
+                {% if catalog_page %}
+                <a class="uk-btn uk-btn-primary" href="{{ url_for('service_detail', service_id=service.ServiceID) }}"
+                   aria-label="View service: {{ service.Title }}">View service</a>
+                {% endif %}
             </article>
         {% endfor %}
     </div>

@@ -1,26 +1,44 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="hero">
-    <h1>Find AI talent or<br class="desktop-break"> launch your AI project.</h1>
-    <p>Hire ready-to-order AI services directly from freelancers, or post a custom project and review tailored proposals.</p>
-    <div class="actions">
-        <a class="button" href="{{ url_for('services') }}">Browse AI services</a>
-        <a class="button button-secondary" href="{{ url_for('projects') }}">Browse open projects</a>
-        {% if not current_user %}
-            <a class="button button-secondary" href="{{ url_for('signup', role='freelancer') }}">Become a Freelancer</a>
-        {% endif %}
+<section class="home-intro" aria-labelledby="intro-title">
+    <div class="home-intro-copy">
+        <h1 id="intro-title">Find an AI specialist</h1>
+        <p class="muted">Compare services and send a brief to the freelancer who fits your project.</p>
+        <form class="home-search" action="{{ url_for('services') }}" method="get" role="search">
+            <input class="uk-input" name="q" type="search" maxlength="100"
+                   aria-label="Search AI services" placeholder="Try text classification or data analytics">
+            <button class="uk-btn uk-btn-primary" type="submit">Search</button>
+        </form>
     </div>
+    <img src="{{ url_for('static', filename='images/workspace.webp') }}" alt="" width="900" height="560">
 </section>
-<section class="grid home-paths" aria-label="Marketplace workflows">
-    <div class="panel stack">
-        <h2>Hire a Service (Fiverr-style)</h2>
-        <p class="muted">Compare fixed-price AI services by delivery time and rating, then send your project requirements directly to the freelancer.</p>
-        <div><a href="{{ url_for('services') }}">Explore AI services →</a></div>
+<section class="home-listings" aria-labelledby="home-services">
+    <div class="home-section-heading">
+        <h2 id="home-services">Browse services</h2>
+        <a href="{{ url_for('services') }}">View all services</a>
     </div>
-    <div class="panel stack">
-        <h2>Post a Project (Freelancer-style)</h2>
-        <p class="muted">Publish a project brief with budget, deadline, requirements, and required AI skills, then compare proposals and skill matches.</p>
-        <div><a href="{{ url_for('projects') }}">View open projects →</a></div>
-    </div>
+    {% if services %}
+        {% set photos = {'Natural Language Processing': 'classifier.webp', 'Computer Vision': 'vision.webp', 'Data Analytics': 'analytics.webp'} %}
+        <div class="home-service-grid">
+            {% for service in services %}
+                <article class="uk-card panel home-service">
+                    <img src="{{ url_for('static', filename='images/' ~ photos.get(service.CategoryName, 'workspace.webp')) }}"
+                         alt="" loading="lazy" width="900" height="560">
+                    <h3>{{ service.Title }}</h3>
+                    <p class="muted">{{ service.Description|truncate(150) }}</p>
+                    <div class="home-service-meta">
+                        <a href="{{ url_for('public_profile', freelancer_id=service.FreelancerID) }}">{{ service.FreelancerName }}</a>
+                        <strong>USD {{ '%.2f'|format(service.Price) }}</strong>
+                    </div>
+                    <a class="uk-btn uk-btn-primary" href="{{ url_for('service_detail', service_id=service.ServiceID) }}"
+                       aria-label="View service: {{ service.Title }}">View service</a>
+                </article>
+            {% endfor %}
+        </div>
+    {% elif catalog_unavailable %}
+        <p class="panel muted" role="status">Services are temporarily unavailable. Please try again later.</p>
+    {% else %}
+        <p class="panel muted">No services are currently available.</p>
+    {% endif %}
 </section>
 {% endblock %}

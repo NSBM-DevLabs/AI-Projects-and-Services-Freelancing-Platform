@@ -1,23 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Browse Open Projects · AI Projects and Services{% endblock %}
 {% block content %}
-<header class="page-heading">
+<header class="page-heading marketplace-heading">
     <div class="actions">
         <h1>Open AI projects</h1>
         {% if current_user and current_user.RoleName == 'Client' %}
-        <a class="button" href="{{ url_for('new_project') }}">Post a project</a>
+        <a class="uk-btn uk-btn-primary" href="{{ url_for('new_project') }}">Post a project</a>
         {% endif %}
     </div>
     <p class="muted">Freelancers can review client briefs, requirements, and submit competitive proposals.</p>
 </header>
-<form method="get" action="{{ url_for('projects') }}" class="filter-bar panel">
+<form method="get" action="{{ url_for('projects') }}" class="uk-card filter-bar panel">
     <div class="field">
         <label for="q">Search</label>
-        <input id="q" name="q" maxlength="100" placeholder="Search project title or description" value="{{ search }}">
+        <input class="uk-input" id="q" name="q" maxlength="100" placeholder="Search project title or description" value="{{ search }}">
     </div>
     <div class="field">
         <label for="category">AI category</label>
-        <select id="category" name="category">
+        <select class="uk-select" id="category" name="category">
             <option value="">All categories</option>
             {% for cat in categories %}
             <option value="{{ cat.CategoryID }}" {% if selected_category == cat.CategoryID %}selected{% endif %}>{{ cat.CategoryName }}</option>
@@ -25,7 +25,7 @@
         </select>
     </div>
     <div class="actions">
-        <button class="button" type="submit">Filter</button>
+        <button class="uk-btn uk-btn-primary" type="submit">Filter</button>
         {% if search or selected_category %}
         <a href="{{ url_for('projects') }}">Clear</a>
         {% endif %}
@@ -35,8 +35,8 @@
 {% if projects %}
 <div class="grid gig-grid">
     {% for project in projects %}
-    <article class="panel gig-card stack">
-        <p class="category">{{ project.CategoryName }} · <span class="badge">{{ project.Status }}</span></p>
+    <article class="uk-card panel gig-card stack catalog-project">
+        <p class="category">{{ project.CategoryName }} · <span class="uk-label badge">{{ project.Status }}</span></p>
         <h2><a href="{{ url_for('project_detail', project_id=project.ProjectID) }}">{{ project.Title }}</a></h2>
         <p class="muted">{{ project.Description|truncate(160) }}</p>
         <p class="muted">
@@ -47,10 +47,12 @@
             <span>Due {{ project.Deadline.strftime('%Y-%m-%d') if project.Deadline else '' }}</span>
             <span><strong>Budget USD {{ "%.2f"|format(project.Budget) }}</strong></span>
         </div>
+        <a class="uk-btn uk-btn-default" href="{{ url_for('project_detail', project_id=project.ProjectID) }}"
+           aria-label="View project: {{ project.Title }}">View project</a>
     </article>
     {% endfor %}
 </div>
 {% else %}
-<p class="panel muted">No open posted projects match your filter right now.</p>
+<p class="uk-card panel muted">No open posted projects match your filter right now.</p>
 {% endif %}
 {% endblock %}
