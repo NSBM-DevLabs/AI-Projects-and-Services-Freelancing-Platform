@@ -1,0 +1,23 @@
+{% if pagination.page_count > 1 %}
+<nav class="pagination" aria-label="{{ label }} pagination">
+    <div class="pagination-controls">
+        {% if pagination.has_prev %}
+        <a class="button button-secondary pagination-link" href="{{ pagination_url(endpoint, limit_param, offset_param, pagination.limit, pagination.offset - pagination.limit) }}" aria-label="Previous page">Previous</a>
+        {% else %}
+        <span class="button button-secondary pagination-link pagination-disabled" aria-disabled="true" aria-label="Previous page">Previous</span>
+        {% endif %}
+        <span class="pagination-current" aria-current="page">Page {{ pagination.page }} of {{ pagination.page_count }}</span>
+        {% if pagination.has_next %}
+        <a class="button button-secondary pagination-link" href="{{ pagination_url(endpoint, limit_param, offset_param, pagination.limit, pagination.offset + pagination.limit) }}" aria-label="Next page">Next</a>
+        {% else %}
+        <span class="button button-secondary pagination-link pagination-disabled" aria-disabled="true" aria-label="Next page">Next</span>
+        {% endif %}
+    </div>
+    <span class="pagination-range">Showing {{ pagination.first }}-{{ pagination.last }} of {{ pagination.total }}</span>
+</nav>
+{% elif pagination.total == 0 and (request.args.get(offset_param, request.args.get('offset', '0'))|int) > 0 %}
+<nav class="pagination" aria-label="{{ label }} pagination">
+    <span class="pagination-range">No {{ label|lower }} found.</span>
+    <a class="button button-secondary pagination-link" href="{{ pagination_url(endpoint, limit_param, offset_param, pagination.limit, 0) }}" aria-label="Return to the first page">Back to first page</a>
+</nav>
+{% endif %}

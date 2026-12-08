@@ -10,43 +10,46 @@ def get_platform_analytics():
     return db.fetch_one("SELECT * FROM dbo.vw_PlatformAnalytics;")
 
 
-def list_freelancer_summaries():
+def list_freelancer_summaries(limit=None, offset=0):
     """Fetch freelancer activity and revenue summaries."""
     return db.fetch_all(
-        """
+        f"""
         SELECT *
         FROM dbo.vw_FreelancerProjectSummary
-        ORDER BY NetEarnings DESC, CompletedProjects DESC, FreelancerName ASC;
-        """
+        ORDER BY NetEarnings DESC, CompletedProjects DESC, FreelancerName ASC, FreelancerID ASC
+        {"OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""};
+        """ , *([offset, limit] if limit is not None else [])
     )
 
 
-def list_client_summaries():
+def list_client_summaries(limit=None, offset=0):
     """Fetch client activity and spending summaries."""
     return db.fetch_all(
-        """
+        f"""
         SELECT *
         FROM dbo.vw_ClientProjectSummary
-        ORDER BY TotalSpending DESC, TotalProjects DESC, ClientName ASC;
-        """
+        ORDER BY TotalSpending DESC, TotalProjects DESC, ClientName ASC, ClientID ASC
+        {"OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""};
+        """ , *([offset, limit] if limit is not None else [])
     )
 
 
-def list_project_payment_summaries():
+def list_project_payment_summaries(limit=None, offset=0):
     """Fetch project payment and stage progress summaries."""
     return db.fetch_all(
-        """
+        f"""
         SELECT *
         FROM dbo.vw_ProjectPaymentSummary
-        ORDER BY ProjectID DESC;
-        """
+        ORDER BY ProjectID DESC
+        {"OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""};
+        """ , *([offset, limit] if limit is not None else [])
     )
 
 
-def list_users():
+def list_users(limit=None, offset=0):
     """List platform accounts with role details."""
     return db.fetch_all(
-        """
+        f"""
         SELECT
             u.UserID,
             r.RoleName,
@@ -61,9 +64,30 @@ def list_users():
         FROM dbo.UserAccount AS u
         INNER JOIN dbo.Role AS r
             ON r.RoleID = u.RoleID
-        ORDER BY u.UserID ASC;
-        """
+        ORDER BY u.UserID ASC
+        {"OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""};
+        """ , *([offset, limit] if limit is not None else [])
     )
+
+
+def _count_rows(sql):
+    return db.fetch_one(sql)["TotalCount"]
+
+
+def count_users():
+    return _count_rows("SELECT COUNT_BIG(*) AS TotalCount FROM dbo.UserAccount;")
+
+
+def count_freelancer_summaries():
+    return _count_rows("SELECT COUNT_BIG(*) AS TotalCount FROM dbo.Freelancer;")
+
+
+def count_client_summaries():
+    return _count_rows("SELECT COUNT_BIG(*) AS TotalCount FROM dbo.Client;")
+
+
+def count_project_payment_summaries():
+    return _count_rows("SELECT COUNT_BIG(*) AS TotalCount FROM dbo.Project;")
 
 
 def update_user_status(target_user_id, acting_admin_user_id, new_status):
@@ -207,10 +231,10 @@ def admin_set_service_status(service_id, new_status):
     db.run_transaction(save_service)
 
 
-def list_disputes():
+def list_disputes(limit=None, offset=0):
     """List all platform disputes with project and participant names."""
     return db.fetch_all(
-        """
+        f"""
         SELECT
             d.DisputeID,
             d.AssignmentID,
@@ -241,9 +265,15 @@ def list_disputes():
                 WHEN 'UnderReview' THEN 1
                 ELSE 2
             END,
-            d.CreatedAt DESC;
-        """
+            d.CreatedAt DESC,
+            d.DisputeID DESC
+        {"OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""};
+        """ , *([offset, limit] if limit is not None else [])
     )
+
+
+def count_disputes():
+    return _count_rows("SELECT COUNT_BIG(*) AS TotalCount FROM dbo.Dispute;")
 
 
 def update_dispute(dispute_id, admin_user_id, new_status, resolution_notes=None):
@@ -291,10 +321,10 @@ def update_dispute(dispute_id, admin_user_id, new_status, resolution_notes=None)
     db.run_transaction(save_dispute)
 
 
-def list_refundable_payments():
+def list_refundable_payments(limit=None, offset=0):
     """List completed payments on active assignments eligible for admin refund."""
     return db.fetch_all(
-        """
+        f"""
         SELECT
             py.PaymentID,
             py.AssignmentID,
@@ -318,7 +348,19 @@ def list_refundable_payments():
             ON cu.UserID = c.UserID
         WHERE py.Status = 'Completed'
             AND a.Status = 'Active'
-        ORDER BY py.PaidAt DESC, py.PaymentID DESC;
+        ORDER BY py.PaidAt DESC, py.PaymentID DESC
+        {"OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""};
+        """ , *([offset, limit] if limit is not None else [])
+    )
+
+
+def count_refundable_payments():
+    return _count_rows(
+        """
+        SELECT COUNT_BIG(*) AS TotalCount
+        FROM dbo.Payment AS py
+        INNER JOIN dbo.Assignment AS a ON a.AssignmentID = py.AssignmentID
+        WHERE py.Status = 'Completed' AND a.Status = 'Active';
         """
     )
 

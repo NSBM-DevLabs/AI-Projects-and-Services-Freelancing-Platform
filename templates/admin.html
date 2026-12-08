@@ -55,6 +55,9 @@
         {% else %}
         <p class="muted">No disputes recorded.</p>
         {% endfor %}
+        {% with pagination=disputes_pagination, endpoint='admin_dashboard', limit_param='disputes_limit', offset_param='disputes_offset', label='Disputes' %}
+        {% include "_pagination.html" %}
+        {% endwith %}
     </section>
 
     <section class="uk-card panel stack">
@@ -92,6 +95,9 @@
         {% else %}
         <p class="muted">No active refundable payments right now.</p>
         {% endif %}
+        {% with pagination=refundable_payments_pagination, endpoint='admin_dashboard', limit_param='refundable_payments_limit', offset_param='refundable_payments_offset', label='Refundable payments' %}
+        {% include "_pagination.html" %}
+        {% endwith %}
     </section>
 
     <section class="uk-card panel stack">
@@ -134,6 +140,9 @@
                 </tbody>
             </table>
         </div>
+        {% with pagination=users_pagination, endpoint='admin_dashboard', limit_param='users_limit', offset_param='users_offset', label='Users' %}
+        {% include "_pagination.html" %}
+        {% endwith %}
     </section>
 
     <section class="grid">
@@ -164,6 +173,9 @@
                 </div>
                 {% endfor %}
             </div>
+            {% with pagination=categories_pagination, endpoint='admin_dashboard', limit_param='categories_limit', offset_param='categories_offset', label='Categories' %}
+            {% include "_pagination.html" %}
+            {% endwith %}
         </article>
 
         <article class="uk-card panel stack">
@@ -173,7 +185,7 @@
                 <div class="field">
                     <label for="skill_cat">Category</label>
                     <select class="uk-select" id="skill_cat" name="category_id" required>
-                        {% for cat in categories %}
+                        {% for cat in category_options %}
                         <option value="{{ cat.CategoryID }}">{{ cat.CategoryName }}</option>
                         {% endfor %}
                     </select>
@@ -201,6 +213,9 @@
                 </div>
                 {% endfor %}
             </div>
+            {% with pagination=skills_pagination, endpoint='admin_dashboard', limit_param='skills_limit', offset_param='skills_offset', label='Skills' %}
+            {% include "_pagination.html" %}
+            {% endwith %}
         </article>
     </section>
 
@@ -239,6 +254,9 @@
                 </tbody>
             </table>
         </div>
+        {% with pagination=services_pagination, endpoint='admin_dashboard', limit_param='services_limit', offset_param='services_offset', label='Services' %}
+        {% include "_pagination.html" %}
+        {% endwith %}
     </section>
     </div>
 </div>

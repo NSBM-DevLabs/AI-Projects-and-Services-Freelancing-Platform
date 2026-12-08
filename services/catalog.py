@@ -1,7 +1,7 @@
 import db
 
 
-def list_categories(active_only=True):
+def list_categories(active_only=True, *, limit=None, offset=0):
     """Return AI categories ordered by name."""
     where_clause = "WHERE IsActive = 1" if active_only else ""
     return db.fetch_all(
@@ -13,12 +13,20 @@ def list_categories(active_only=True):
             IsActive
         FROM dbo.AICategory
         {where_clause}
-        ORDER BY CategoryName;
+        ORDER BY CategoryName, CategoryID
+        {"OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""};
         """
+        , *([offset, limit] if limit is not None else [])
     )
 
 
-def list_skills(active_only=True):
+def count_categories(active_only=True):
+    where_clause = "WHERE IsActive = 1" if active_only else ""
+    row = db.fetch_one(f"SELECT COUNT_BIG(*) AS TotalCount FROM dbo.AICategory {where_clause};")
+    return row["TotalCount"]
+
+
+def list_skills(active_only=True, *, limit=None, offset=0):
     """Return AI skills with category names."""
     where_clause = "WHERE s.IsActive = 1 AND c.IsActive = 1" if active_only else ""
     return db.fetch_all(
@@ -34,12 +42,27 @@ def list_skills(active_only=True):
         INNER JOIN dbo.AICategory AS c
             ON c.CategoryID = s.CategoryID
         {where_clause}
-        ORDER BY c.CategoryName, s.SkillName;
+        ORDER BY c.CategoryName, s.SkillName, s.SkillID
+        {"OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""};
         """
+        , *([offset, limit] if limit is not None else [])
     )
 
 
-def list_services(category_id=None, search=None, freelancer_id=None, active_only=True, *, limit=None):
+def count_skills(active_only=True):
+    where_clause = "WHERE s.IsActive = 1 AND c.IsActive = 1" if active_only else ""
+    row = db.fetch_one(
+        f"""
+        SELECT COUNT_BIG(*) AS TotalCount
+        FROM dbo.AISkill AS s
+        INNER JOIN dbo.AICategory AS c ON c.CategoryID = s.CategoryID
+        {where_clause};
+        """,
+    )
+    return row["TotalCount"]
+
+
+def list_services(category_id=None, search=None, freelancer_id=None, active_only=True, *, limit=None, offset=0):
     """List AI services with optional category, keyword, and freelancer filters."""
     conditions = []
     params = []
@@ -59,15 +82,14 @@ def list_services(category_id=None, search=None, freelancer_id=None, active_only
         conditions.append("(s.Title LIKE ? OR s.Description LIKE ? OR c.CategoryName LIKE ?)")
         params.extend([like_value, like_value, like_value])
 
-    top_sql = "TOP (?) " if limit is not None else ""
-    if limit is not None:
-        params.insert(0, limit)
-
     where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+    page_sql = "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""
+    if limit is not None:
+        params.extend([offset, limit])
 
     return db.fetch_all(
         f"""
-        SELECT {top_sql}
+        SELECT
             s.ServiceID,
             s.FreelancerID,
             s.CategoryID,
@@ -91,10 +113,41 @@ def list_services(category_id=None, search=None, freelancer_id=None, active_only
         INNER JOIN dbo.AICategory AS c
             ON c.CategoryID = s.CategoryID
         {where_sql}
-        ORDER BY s.CreatedAt DESC, s.ServiceID DESC;
+        ORDER BY s.CreatedAt DESC, s.ServiceID DESC
+        {page_sql};
         """,
         *params,
     )
+
+
+def count_services(category_id=None, search=None, freelancer_id=None, active_only=True):
+    conditions = []
+    params = []
+    if active_only:
+        conditions.extend(["s.Status = 'Active'", "u.Status = 'Active'", "c.IsActive = 1"])
+    if category_id is not None:
+        conditions.append("s.CategoryID = ?")
+        params.append(category_id)
+    if freelancer_id is not None:
+        conditions.append("s.FreelancerID = ?")
+        params.append(freelancer_id)
+    if search:
+        like_value = f"%{search.strip()}%"
+        conditions.append("(s.Title LIKE ? OR s.Description LIKE ? OR c.CategoryName LIKE ?)")
+        params.extend([like_value, like_value, like_value])
+    where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+    row = db.fetch_one(
+        f"""
+        SELECT COUNT_BIG(*) AS TotalCount
+        FROM dbo.AIService AS s
+        INNER JOIN dbo.Freelancer AS f ON f.FreelancerID = s.FreelancerID
+        INNER JOIN dbo.UserAccount AS u ON u.UserID = f.UserID
+        INNER JOIN dbo.AICategory AS c ON c.CategoryID = s.CategoryID
+        {where_sql};
+        """,
+        *params,
+    )
+    return row["TotalCount"]
 
 
 def get_service(service_id):

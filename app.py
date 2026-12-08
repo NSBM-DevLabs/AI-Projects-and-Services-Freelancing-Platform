@@ -18,6 +18,69 @@ from services import catalog as catalog_service
 from services import projects as project_service
 
 
+DEFAULT_PAGE_SIZE = 5
+MAX_PAGE_SIZE = 100
+MAX_PAGE_OFFSET = 2147483647
+
+
+def _pagination_args(prefix=None):
+    values = {}
+    for name, default, minimum, maximum in (
+        ("limit", DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE),
+        ("offset", 0, 0, MAX_PAGE_OFFSET),
+    ):
+        parameter = f"{prefix}_{name}" if prefix else name
+        raw_value = request.args.get(parameter)
+        if raw_value is None and prefix:
+            raw_value = request.args.get(name)
+        if raw_value is None:
+            values[name] = default
+            continue
+        if not re.fullmatch(r"[0-9]{1,10}", raw_value):
+            abort(400, description=f"{name} must be a whole number between {minimum} and {maximum}.")
+        value = int(raw_value)
+        if not minimum <= value <= maximum:
+            abort(400, description=f"{name} must be between {minimum} and {maximum}.")
+        values[name] = value
+    return values["limit"], values["offset"]
+
+
+def _pagination_state(total, limit, offset):
+    total = int(total or 0)
+    last_offset = max(0, ((total - 1) // limit) * limit) if total else 0
+    offset = min(offset, last_offset)
+    offset = (offset // limit) * limit
+    page_count = max(1, (total + limit - 1) // limit)
+    page = (offset // limit) + 1
+    return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "page": page,
+        "page_count": page_count,
+        "has_prev": offset > 0,
+        "has_next": offset + limit < total,
+        "first": offset + 1 if total else 0,
+        "last": min(offset + limit, total),
+    }
+
+
+def _pagination_url(endpoint, limit_param, offset_param, limit, offset):
+    query = {key: values for key, values in request.args.lists()}
+    query[limit_param] = limit
+    query[offset_param] = offset
+    return url_for(endpoint, **query)
+
+
+def _set_pagination_headers(response, limit, offset, totals):
+    response.headers["X-Limit"] = str(limit)
+    response.headers["X-Offset"] = str(offset)
+    for name, total in totals.items():
+        header = "X-Total-Count" if name == "" else f"X-Total-Count-{name}"
+        response.headers[header] = str(total)
+    return response
+
+
 def _parse_positive_int(raw_value, label, minimum=1, maximum=365):
     text = (raw_value or "").strip()
     if not re.fullmatch(r"[0-9]{1,9}", text):
@@ -155,6 +218,7 @@ def create_app():
         return dict(
             current_user=g.user,
             csrf_token=csrf_token,
+            pagination_url=_pagination_url,
             db_unavailable=getattr(g, "db_unavailable", None),
         )
 
@@ -177,6 +241,14 @@ def create_app():
             title="Page not found",
             message="The requested record or page could not be found.",
         ), 404
+
+    @app.errorhandler(400)
+    def handle_bad_request(error):
+        return render_template(
+            "error.html",
+            title="Invalid request",
+            message=error.description or "The request parameters are invalid.",
+        ), 400
 
     def role_required(*roles):
         def decorate(view):
@@ -231,6 +303,7 @@ def create_app():
 
     @app.get("/services")
     def services():
+        limit, offset = _pagination_args()
         raw_category = request.args.get("category", "").strip()
         search = request.args.get("q", "").strip()
         category_id = None
@@ -238,14 +311,21 @@ def create_app():
             category_id = int(raw_category)
 
         categories = catalog_service.list_categories(active_only=True)
-        items = catalog_service.list_services(category_id=category_id, search=search, active_only=True)
-        return render_template(
+        total = catalog_service.count_services(category_id=category_id, search=search, active_only=True)
+        pagination = _pagination_state(total, limit, offset)
+        items = catalog_service.list_services(
+            category_id=category_id, search=search, active_only=True,
+            limit=limit, offset=pagination["offset"],
+        )
+        response = app.make_response(render_template(
             "services.html",
             services=items,
             categories=categories,
             selected_category=category_id,
             search=search,
-        )
+            services_pagination=pagination,
+        ))
+        return _set_pagination_headers(response, limit, pagination["offset"], {"": total})
 
     @app.route("/services/<int:service_id>", methods=["GET", "POST"])
     def service_detail(service_id):
@@ -628,6 +708,7 @@ def create_app():
 
     @app.get("/projects")
     def projects():
+        limit, offset = _pagination_args()
         raw_category = request.args.get("category", "").strip()
         search = request.args.get("q", "").strip()
         category_id = None
@@ -635,14 +716,20 @@ def create_app():
             category_id = int(raw_category)
 
         categories = catalog_service.list_categories(active_only=True)
-        items = project_service.list_open_projects(category_id=category_id, search=search)
-        return render_template(
+        total = project_service.count_open_projects(category_id=category_id, search=search)
+        pagination = _pagination_state(total, limit, offset)
+        items = project_service.list_open_projects(
+            category_id=category_id, search=search, limit=limit, offset=pagination["offset"]
+        )
+        response = app.make_response(render_template(
             "projects.html",
             projects=items,
             categories=categories,
             selected_category=category_id,
             search=search,
-        )
+            projects_pagination=pagination,
+        ))
+        return _set_pagination_headers(response, limit, pagination["offset"], {"": total})
 
     @app.route("/projects/new", methods=["GET", "POST"])
     @role_required("Client")
@@ -969,17 +1056,52 @@ def create_app():
     @app.get("/admin")
     @role_required("Administrator")
     def admin_dashboard():
-        return render_template(
+        # Admin list parameters are users, categories, skills, services, disputes, and refundable_payments + _limit/_offset.
+        list_specs = (
+            ("users", "Users", admin_service.count_users),
+            ("categories", "Categories", lambda: catalog_service.count_categories(active_only=False)),
+            ("skills", "Skills", lambda: catalog_service.count_skills(active_only=False)),
+            ("services", "Services", lambda: catalog_service.count_services(active_only=False)),
+            ("disputes", "Disputes", admin_service.count_disputes),
+            ("refundable_payments", "Refundable-Payments", admin_service.count_refundable_payments),
+        )
+        paginations = {}
+        totals = {
+            label: count() for _, label, count in list_specs
+        }
+        for prefix, label, _ in list_specs:
+            list_limit, requested_offset = _pagination_args(prefix)
+            paginations[prefix] = _pagination_state(totals[label], list_limit, requested_offset)
+        default_limit, default_offset = _pagination_args()
+        response = app.make_response(render_template(
             "admin.html",
-            users=admin_service.list_users(),
-            categories=catalog_service.list_categories(active_only=False),
-            skills=catalog_service.list_skills(active_only=False),
-            services=catalog_service.list_services(active_only=False),
-            disputes=admin_service.list_disputes(),
-            refundable_payments=admin_service.list_refundable_payments(),
+            users=admin_service.list_users(paginations["users"]["limit"], paginations["users"]["offset"]),
+            categories=catalog_service.list_categories(
+                active_only=False, limit=paginations["categories"]["limit"], offset=paginations["categories"]["offset"]
+            ),
+            category_options=catalog_service.list_categories(active_only=False),
+            skills=catalog_service.list_skills(
+                active_only=False, limit=paginations["skills"]["limit"], offset=paginations["skills"]["offset"]
+            ),
+            services=catalog_service.list_services(
+                active_only=False, limit=paginations["services"]["limit"], offset=paginations["services"]["offset"]
+            ),
+            disputes=admin_service.list_disputes(
+                paginations["disputes"]["limit"], paginations["disputes"]["offset"]
+            ),
+            refundable_payments=admin_service.list_refundable_payments(
+                paginations["refundable_payments"]["limit"], paginations["refundable_payments"]["offset"]
+            ),
+            **{f"{name}_pagination": state for name, state in paginations.items()},
             user_statuses=admin_service.VALID_USER_STATUSES,
             dispute_statuses=admin_service.VALID_DISPUTE_STATUSES,
-        )
+        ))
+        _set_pagination_headers(response, default_limit, default_offset, {})
+        for prefix, state in paginations.items():
+            response.headers[f"X-Limit-{prefix.replace('_', '-').title()}"] = str(state["limit"])
+            response.headers[f"X-Offset-{prefix.replace('_', '-').title()}"] = str(state["offset"])
+            response.headers[f"X-Total-Count-{prefix.replace('_', '-').title()}"] = str(state["total"])
+        return response
 
     @app.post("/admin/users/<int:user_id>/status")
     @role_required("Administrator")
@@ -1088,13 +1210,38 @@ def create_app():
     @app.get("/manager")
     @role_required("Manager", "Administrator")
     def manager_dashboard():
-        return render_template(
+        # Manager list parameters are freelancer_summaries, client_summaries, and project_payments + _limit/_offset.
+        list_specs = (
+            ("freelancer_summaries", "Freelancers", admin_service.count_freelancer_summaries),
+            ("client_summaries", "Clients", admin_service.count_client_summaries),
+            ("project_payments", "Project-Payments", admin_service.count_project_payment_summaries),
+        )
+        totals = {label: count() for _, label, count in list_specs}
+        paginations = {}
+        for prefix, label, _ in list_specs:
+            list_limit, requested_offset = _pagination_args(prefix)
+            paginations[prefix] = _pagination_state(totals[label], list_limit, requested_offset)
+        default_limit, default_offset = _pagination_args()
+        response = app.make_response(render_template(
             "manager.html",
             analytics=admin_service.get_platform_analytics(),
-            freelancer_summaries=admin_service.list_freelancer_summaries(),
-            client_summaries=admin_service.list_client_summaries(),
-            project_payments=admin_service.list_project_payment_summaries(),
-        )
+            freelancer_summaries=admin_service.list_freelancer_summaries(
+                paginations["freelancer_summaries"]["limit"], paginations["freelancer_summaries"]["offset"]
+            ),
+            client_summaries=admin_service.list_client_summaries(
+                paginations["client_summaries"]["limit"], paginations["client_summaries"]["offset"]
+            ),
+            project_payments=admin_service.list_project_payment_summaries(
+                paginations["project_payments"]["limit"], paginations["project_payments"]["offset"]
+            ),
+            **{f"{name}_pagination": state for name, state in paginations.items()},
+        ))
+        _set_pagination_headers(response, default_limit, default_offset, {})
+        for prefix, state in paginations.items():
+            response.headers[f"X-Limit-{prefix.replace('_', '-').title()}"] = str(state["limit"])
+            response.headers[f"X-Offset-{prefix.replace('_', '-').title()}"] = str(state["offset"])
+            response.headers[f"X-Total-Count-{prefix.replace('_', '-').title()}"] = str(state["total"])
+        return response
 
     return app
 

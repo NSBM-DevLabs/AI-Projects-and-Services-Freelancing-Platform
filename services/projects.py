@@ -2,7 +2,7 @@ import db
 from services.auth import VALID_PROFICIENCY_LEVELS
 
 
-def list_open_projects(category_id=None, search=None):
+def list_open_projects(category_id=None, search=None, *, limit=None, offset=0):
     """List Open posted projects for freelancers to browse and bid on."""
     conditions = ["p.ProjectType = 'Posted'", "p.Status = 'Open'", "cu.Status = 'Active'"]
     params = []
@@ -16,6 +16,9 @@ def list_open_projects(category_id=None, search=None):
         params.extend([like_value, like_value, like_value])
 
     where_sql = " AND ".join(conditions)
+    page_sql = "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""
+    if limit is not None:
+        params.extend([offset, limit])
 
     return db.fetch_all(
         f"""
@@ -46,10 +49,35 @@ def list_open_projects(category_id=None, search=None):
         INNER JOIN dbo.AICategory AS c
             ON c.CategoryID = p.CategoryID
         WHERE {where_sql}
-        ORDER BY p.CreatedAt DESC, p.ProjectID DESC;
+        ORDER BY p.CreatedAt DESC, p.ProjectID DESC
+        {page_sql};
         """,
         *params,
     )
+
+
+def count_open_projects(category_id=None, search=None):
+    conditions = ["p.ProjectType = 'Posted'", "p.Status = 'Open'", "cu.Status = 'Active'"]
+    params = []
+    if category_id is not None:
+        conditions.append("p.CategoryID = ?")
+        params.append(category_id)
+    if search:
+        like_value = f"%{search.strip()}%"
+        conditions.append("(p.Title LIKE ? OR p.Description LIKE ? OR c.CategoryName LIKE ?)")
+        params.extend([like_value, like_value, like_value])
+    row = db.fetch_one(
+        f"""
+        SELECT COUNT_BIG(*) AS TotalCount
+        FROM dbo.Project AS p
+        INNER JOIN dbo.Client AS cl ON cl.ClientID = p.ClientID
+        INNER JOIN dbo.UserAccount AS cu ON cu.UserID = cl.UserID
+        INNER JOIN dbo.AICategory AS c ON c.CategoryID = p.CategoryID
+        WHERE {' AND '.join(conditions)};
+        """,
+        *params,
+    )
+    return row["TotalCount"]
 
 
 def list_client_projects(client_id):

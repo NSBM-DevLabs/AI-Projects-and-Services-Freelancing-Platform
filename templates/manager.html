@@ -80,6 +80,9 @@
                 </tbody>
             </table>
         </div>
+        {% with pagination=freelancer_summaries_pagination, endpoint='manager_dashboard', limit_param='freelancer_summaries_limit', offset_param='freelancer_summaries_offset', label='Freelancers' %}
+        {% include "_pagination.html" %}
+        {% endwith %}
     </section>
 
     <section class="uk-card panel stack">
@@ -112,6 +115,9 @@
                 </tbody>
             </table>
         </div>
+        {% with pagination=client_summaries_pagination, endpoint='manager_dashboard', limit_param='client_summaries_limit', offset_param='client_summaries_offset', label='Clients' %}
+        {% include "_pagination.html" %}
+        {% endwith %}
     </section>
 
     <section class="uk-card panel stack">
@@ -144,6 +150,9 @@
                 </tbody>
             </table>
         </div>
+        {% with pagination=project_payments_pagination, endpoint='manager_dashboard', limit_param='project_payments_limit', offset_param='project_payments_offset', label='Project payments' %}
+        {% include "_pagination.html" %}
+        {% endwith %}
     </section>
     </div>
 </div>

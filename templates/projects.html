@@ -55,4 +55,7 @@
 {% else %}
 <p class="uk-card panel muted">No open posted projects match your filter right now.</p>
 {% endif %}
+{% with pagination=projects_pagination, endpoint='projects', limit_param='limit', offset_param='offset', label='Projects' %}
+{% include "_pagination.html" %}
+{% endwith %}
 {% endblock %}

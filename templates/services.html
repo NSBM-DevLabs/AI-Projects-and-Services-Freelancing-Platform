@@ -27,4 +27,7 @@
     </div>
 </form>
 {% include "_service_cards.html" %}
+{% with pagination=services_pagination, endpoint='services', limit_param='limit', offset_param='offset', label='Services' %}
+{% include "_pagination.html" %}
+{% endwith %}
 {% endblock %}
