@@ -86,7 +86,7 @@
                             <td><a class="user-link" href="{{ url_for('project_detail', project_id=py.ProjectID) }}">{{ py.ProjectTitle }}</a></td>
                             <td>{{ py.ClientName }}</td>
                             <td>{{ py.TransactionReference }}</td>
-                            <td>USD {{ "%.2f"|format(py.Amount) }}</td>
+                            <td>Rs. {{ "%.2f"|format(py.Amount) }}</td>
                             <td>
                                 <form method="post" action="{{ url_for('admin_refund_payment', payment_id=py.PaymentID) }}">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -247,7 +247,7 @@
                         <tr role="row">
                             <td role="cell"><a class="user-link" href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Builder</span>{{ svc.FreelancerName }}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Price</span>USD {{ "%.2f"|format(svc.Price) }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Price</span>Rs. {{ "%.2f"|format(svc.Price) }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="status-badge">{{ svc.Status }}</span></td>
                             <td class="record-action-cell" role="cell">
                                 <form method="post" action="{{ url_for('admin_toggle_service', service_id=svc.ServiceID) }}">

@@ -13,7 +13,7 @@
         <h1 id="project-detail-title">{{ project.Title }}</h1>
         <div class="meta-row">
             <span>Client: {{ project.OrganizationName or project.ClientName }}</span>
-            <span>· Budget: USD {{ "%.2f"|format(project.Budget) }}</span>
+            <span>· Budget: Rs. {{ "%.2f"|format(project.Budget) }}</span>
             <span>· Deadline: {{ project.Deadline.strftime('%Y-%m-%d %H:%M') if project.Deadline else '' }} UTC</span>
         </div>
         <p class="page-subtitle pre-lines">{{ project.Description }}</p>
@@ -55,7 +55,7 @@
         <p style="margin: 0;">
             Assigned builder:
             <a class="user-link" href="{{ url_for('public_profile', freelancer_id=project.FreelancerID) }}">{{ project.FreelancerName }}</a> ·
-            Agreed amount: <strong>USD {{ "%.2f"|format(project.AgreedAmount) }}</strong> ·
+            Agreed amount: <strong>Rs. {{ "%.2f"|format(project.AgreedAmount) }}</strong> ·
             Assignment status: <strong>{{ project.AssignmentStatus }}</strong> ·
             Due: {{ project.DueAt.strftime('%Y-%m-%d %H:%M') if project.DueAt else '' }} UTC
         </p>
@@ -122,7 +122,7 @@
             <h2>Your proposal</h2>
             {% if my_proposal %}
             <p style="margin: 0;">
-                Proposed: <strong>USD {{ "%.2f"|format(my_proposal.ProposedAmount) }}</strong> ·
+                Proposed: <strong>Rs. {{ "%.2f"|format(my_proposal.ProposedAmount) }}</strong> ·
                 {{ my_proposal.EstimatedDeliveryDays }} days ·
                 Status: <strong>{{ my_proposal.Status }}</strong>
             </p>
@@ -139,7 +139,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="two-col-fields">
                     <div class="form-group">
-                        <label for="proposed_amount">Bid amount (USD)</label>
+                        <label for="proposed_amount">Bid amount (Rs.)</label>
                         <input class="input-box" id="proposed_amount" name="proposed_amount" type="number" min="0.01" step="0.01" required value="{{ '%.2f'|format(project.Budget) }}">
                     </div>
                     <div class="form-group">
@@ -171,7 +171,7 @@
                     {% if prop.ProfessionalTitle %} · <span class="muted-text">{{ prop.ProfessionalTitle }}</span>{% endif %}
                     {% if prop.AverageRating is not none %} · ★ {{ "%.2f"|format(prop.AverageRating) }}{% endif %}
                 </div>
-                <span><strong>USD {{ "%.2f"|format(prop.ProposedAmount) }}</strong> · {{ prop.EstimatedDeliveryDays }} days · <span class="status-badge">{{ prop.Status }}</span></span>
+                <span><strong>Rs. {{ "%.2f"|format(prop.ProposedAmount) }}</strong> · {{ prop.EstimatedDeliveryDays }} days · <span class="status-badge">{{ prop.Status }}</span></span>
             </div>
             <p class="pre-lines" style="margin: 0;">{{ prop.CoverLetter }}</p>
             {% if is_owner_client and project.Status == 'Open' and prop.Status == 'Pending' %}
@@ -237,19 +237,19 @@
         <div class="stats-grid">
             <div class="stat-box">
                 <p class="stat-title">Agreed amount</p>
-                <p class="stat-number">USD {{ "%.2f"|format(payment_summary.AgreedAmount) }}</p>
+                <p class="stat-number">Rs. {{ "%.2f"|format(payment_summary.AgreedAmount) }}</p>
             </div>
             <div class="stat-box">
                 <p class="stat-title">Total paid</p>
-                <p class="stat-number">USD {{ "%.2f"|format(payment_summary.TotalPaid) }}</p>
+                <p class="stat-number">Rs. {{ "%.2f"|format(payment_summary.TotalPaid) }}</p>
             </div>
             <div class="stat-box">
                 <p class="stat-title">Outstanding balance</p>
-                <p class="stat-number">USD {{ "%.2f"|format(payment_summary.OutstandingBalance) }}</p>
+                <p class="stat-number">Rs. {{ "%.2f"|format(payment_summary.OutstandingBalance) }}</p>
             </div>
             <div class="stat-box">
                 <p class="stat-title">Platform commission (10%)</p>
-                <p class="stat-number">USD {{ "%.2f"|format(payment_summary.PlatformCommission) }}</p>
+                <p class="stat-number">Rs. {{ "%.2f"|format(payment_summary.PlatformCommission) }}</p>
             </div>
         </div>
         {% endif %}
@@ -260,7 +260,7 @@
             <h3>Record payment</h3>
             <div class="two-col-fields">
                 <div class="form-group">
-                    <label for="amount">Amount (USD)</label>
+                    <label for="amount">Amount (Rs.)</label>
                     <input class="input-box" id="amount" name="amount" type="number" min="0.01" max="{{ '%.2f'|format(payment_summary.OutstandingBalance) }}" step="0.01" required value="{{ '%.2f'|format(payment_summary.OutstandingBalance) }}">
                 </div>
                 <div class="form-group">
@@ -299,7 +299,7 @@
                     <tr>
                         <td>{{ py.TransactionReference }}</td>
                         <td>{{ py.PaymentMethod }}</td>
-                        <td>USD {{ "%.2f"|format(py.Amount) }}</td>
+                        <td>Rs. {{ "%.2f"|format(py.Amount) }}</td>
                         <td><span class="status-badge">{{ py.Status }}</span></td>
                         <td>{{ (py.RefundedAt or py.PaidAt or py.CreatedAt).strftime('%Y-%m-%d %H:%M') }}</td>
                     </tr>

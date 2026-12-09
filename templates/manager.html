@@ -33,19 +33,19 @@
             </article>
             <article class="stat-box">
                 <p class="stat-title">Total paid volume</p>
-                <p class="stat-number">USD {{ "%.2f"|format(analytics.TotalPaid) }}</p>
+                <p class="stat-number">Rs. {{ "%.2f"|format(analytics.TotalPaid) }}</p>
             </article>
             <article class="stat-box">
                 <p class="stat-title">Platform revenue (10%)</p>
-                <p class="stat-number">USD {{ "%.2f"|format(analytics.PlatformRevenue) }}</p>
+                <p class="stat-number">Rs. {{ "%.2f"|format(analytics.PlatformRevenue) }}</p>
             </article>
             <article class="stat-box">
                 <p class="stat-title">Outstanding balance</p>
-                <p class="stat-number">USD {{ "%.2f"|format(analytics.OutstandingBalance) }}</p>
+                <p class="stat-number">Rs. {{ "%.2f"|format(analytics.OutstandingBalance) }}</p>
             </article>
             <article class="stat-box">
                 <p class="stat-title">Refunded volume</p>
-                <p class="stat-number">USD {{ "%.2f"|format(analytics.RefundedAmount) }}</p>
+                <p class="stat-number">Rs. {{ "%.2f"|format(analytics.RefundedAmount) }}</p>
             </article>
             <article class="stat-box">
                 <p class="stat-title">Unresolved disputes</p>
@@ -76,7 +76,7 @@
                             <td role="cell"><span class="record-label" aria-hidden="true">Services</span>{{ f.ActiveServices }} / {{ f.TotalServices }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Proposals</span>{{ f.AcceptedProposals }} / {{ f.TotalProposals }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Completed</span>{{ f.CompletedProjects }} / {{ f.TotalProjects }}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Net earnings</span>USD {{ "%.2f"|format(f.NetEarnings) }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Net earnings</span>Rs. {{ "%.2f"|format(f.NetEarnings) }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Rating</span>{% if f.AverageRating is not none %}★ {{ "%.2f"|format(f.AverageRating) }}{% else %}-{% endif %}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Completion rate</span>{% if f.CompletionRate is not none %}{{ "%.1f"|format(f.CompletionRate) }}%{% else %}-{% endif %}</td>
                         </tr>
@@ -111,8 +111,8 @@
                             <td role="cell"><span class="record-label" aria-hidden="true">Type</span>{{ c.ClientType }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Projects</span>{{ c.CompletedProjects }} / {{ c.TotalProjects }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Service requests</span>{{ c.AcceptedServiceRequests }} / {{ c.TotalServiceRequests }}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Total spending</span>USD {{ "%.2f"|format(c.TotalSpending) }}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Outstanding</span>USD {{ "%.2f"|format(c.OutstandingBalance) }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Total spending</span>Rs. {{ "%.2f"|format(c.TotalSpending) }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Outstanding</span>Rs. {{ "%.2f"|format(c.OutstandingBalance) }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Completion rate</span>{% if c.CompletionRate is not none %}{{ "%.1f"|format(c.CompletionRate) }}%{% else %}-{% endif %}</td>
                         </tr>
                         {% endfor %}
@@ -145,10 +145,10 @@
                             <td role="cell"><a class="user-link" href="{{ url_for('project_detail', project_id=p.ProjectID) }}">{{ p.ProjectTitle }}</a></td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Type</span>{{ p.ProjectType }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="status-badge">{{ p.ProjectStatus }}</span></td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Agreed</span>{% if p.AgreedAmount is not none %}USD {{ "%.2f"|format(p.AgreedAmount) }}{% else %}-{% endif %}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Paid</span>{% if p.TotalPaid is not none %}USD {{ "%.2f"|format(p.TotalPaid) }}{% else %}-{% endif %}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Commission</span>{% if p.PlatformCommission is not none %}USD {{ "%.2f"|format(p.PlatformCommission) }}{% else %}-{% endif %}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Outstanding</span>{% if p.OutstandingBalance is not none %}USD {{ "%.2f"|format(p.OutstandingBalance) }}{% else %}-{% endif %}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Agreed</span>{% if p.AgreedAmount is not none %}Rs. {{ "%.2f"|format(p.AgreedAmount) }}{% else %}-{% endif %}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Paid</span>{% if p.TotalPaid is not none %}Rs. {{ "%.2f"|format(p.TotalPaid) }}{% else %}-{% endif %}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Commission</span>{% if p.PlatformCommission is not none %}Rs. {{ "%.2f"|format(p.PlatformCommission) }}{% else %}-{% endif %}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Outstanding</span>{% if p.OutstandingBalance is not none %}Rs. {{ "%.2f"|format(p.OutstandingBalance) }}{% else %}-{% endif %}</td>
                         </tr>
                         {% endfor %}
                     </tbody>

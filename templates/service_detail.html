@@ -22,7 +22,7 @@
 <section class="two-col">
     <article class="box stack-list">
         <h2>Package terms</h2>
-        <p class="stat-number">USD {{ "%.2f"|format(service.Price) }}</p>
+        <p class="stat-number">Rs. {{ "%.2f"|format(service.Price) }}</p>
         <p class="muted-text" style="margin: 0;">{{ service.DeliveryDays }} {{ 'day' if service.DeliveryDays == 1 else 'days' }} estimated delivery</p>
         {% if is_owner %}
         <div class="form-buttons">
@@ -46,7 +46,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="two-col-fields">
                 <div class="form-group">
-                    <label for="requested_amount">Offer amount (USD)</label>
+                    <label for="requested_amount">Offer amount (Rs.)</label>
                     <input class="input-box" id="requested_amount" name="requested_amount" type="number" min="0.01" step="0.01" required value="{{ request.form.get('requested_amount', '%.2f'|format(service.Price)) }}">
                 </div>
                 <div class="form-group">

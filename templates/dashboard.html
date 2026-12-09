@@ -77,7 +77,7 @@
                         <tr role="row">
                             <td role="cell"><a class="user-link" href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Category</span>{{ svc.CategoryName }}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Price</span>USD {{ "%.2f"|format(svc.Price) }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Price</span>Rs. {{ "%.2f"|format(svc.Price) }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Delivery</span>{{ svc.DeliveryDays }}d</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="status-badge">{{ svc.Status }}</span></td>
                             <td class="record-action-cell" role="cell">
@@ -110,7 +110,7 @@
                 <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
                         <h3 style="margin: 0;">{{ item.ServiceTitle }}</h3>
-                        <p class="muted-text" style="margin: 0.25rem 0 0;">From {{ item.OrganizationName or item.ClientName }} · USD {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">From {{ item.OrganizationName or item.ClientName }} · Rs. {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
                     </div>
                     <span class="status-badge">{{ item.Status }}</span>
                 </div>
@@ -142,7 +142,7 @@
                 <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
                         <h3 style="margin: 0;"><a class="user-link" href="{{ url_for('project_detail', project_id=prop.ProjectID) }}">{{ prop.ProjectTitle }}</a></h3>
-                        <p class="muted-text" style="margin: 0.25rem 0 0;">Client: {{ prop.ClientName }} · Bid USD {{ "%.2f"|format(prop.ProposedAmount) }} · {{ prop.EstimatedDeliveryDays }} days</p>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">Client: {{ prop.ClientName }} · Bid Rs. {{ "%.2f"|format(prop.ProposedAmount) }} · {{ prop.EstimatedDeliveryDays }} days</p>
                     </div>
                     <span class="status-badge">{{ prop.Status }}</span>
                 </div>
@@ -166,7 +166,7 @@
                 <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
                         <h3 style="margin: 0;"><a class="user-link" href="{{ url_for('project_detail', project_id=item.ProjectID) }}">{{ item.ProjectTitle }}</a></h3>
-                        <p class="muted-text" style="margin: 0.25rem 0 0;">{{ item.ProjectType }} · Client: {{ item.OrganizationName or item.ClientName }} · Agreed USD {{ "%.2f"|format(item.AgreedAmount) }} · Paid USD {{ "%.2f"|format(item.TotalPaid) }}</p>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">{{ item.ProjectType }} · Client: {{ item.OrganizationName or item.ClientName }} · Agreed Rs. {{ "%.2f"|format(item.AgreedAmount) }} · Paid Rs. {{ "%.2f"|format(item.TotalPaid) }}</p>
                     </div>
                     <span class="status-badge">{{ "In Progress" if item.ProjectStatus == "InProgress" else item.ProjectStatus }}</span>
                 </div>
@@ -188,9 +188,9 @@
                             {{ project.ProjectType }} · {{ project.CategoryName }} ·
                             {% if project.AssignmentID %}
                                 Builder: {{ project.FreelancerName }} ·
-                                Paid USD {{ "%.2f"|format(project.TotalPaid or 0) }} / USD {{ "%.2f"|format(project.AgreedAmount or 0) }}
+                                Paid Rs. {{ "%.2f"|format(project.TotalPaid or 0) }} / Rs. {{ "%.2f"|format(project.AgreedAmount or 0) }}
                             {% else %}
-                                Budget USD {{ "%.2f"|format(project.Budget) }} · {{ project.PendingProposals }} pending proposals
+                                Budget Rs. {{ "%.2f"|format(project.Budget) }} · {{ project.PendingProposals }} pending proposals
                             {% endif %}
                         </p>
                     </div>
@@ -209,7 +209,7 @@
                 <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
                         <h3 style="margin: 0;"><a class="user-link" href="{{ url_for('service_detail', service_id=item.ServiceID) }}">{{ item.ServiceTitle }}</a></h3>
-                        <p class="muted-text" style="margin: 0.25rem 0 0;">Builder: {{ item.FreelancerName }} · USD {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">Builder: {{ item.FreelancerName }} · Rs. {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
                     </div>
                     <span class="status-badge">{{ item.Status }}</span>
                 </div>

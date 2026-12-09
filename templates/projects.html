@@ -56,7 +56,7 @@
 
             <div class="card-footer">
                 <span class="meta-text">Due {{ project.Deadline.strftime('%Y-%m-%d') if project.Deadline else '' }}</span>
-                <span class="price-text">Budget USD {{ "%.2f"|format(project.Budget) }}</span>
+                <span class="price-text">Budget Rs. {{ "%.2f"|format(project.Budget) }}</span>
             </div>
 
             <a class="btn btn-blue full-btn" href="{{ url_for('project_detail', project_id=project.ProjectID) }}"
