@@ -1,44 +1,148 @@
 {% extends "base.html" %}
+{% block title %}freelancer.lk — Independent Engineering &amp; Data Talent{% endblock %}
 {% block content %}
-<section class="home-intro" aria-labelledby="intro-title">
-    <div class="home-intro-copy">
-        <h1 id="intro-title">Find an AI specialist</h1>
-        <p class="muted">Compare services and send a brief to the freelancer who fits your project.</p>
-        <form class="home-search" action="{{ url_for('services') }}" method="get" role="search">
-            <input class="uk-input" name="q" type="search" maxlength="100"
-                   aria-label="Search AI services" placeholder="Try text classification or data analytics">
-            <button class="uk-btn uk-btn-primary" type="submit">Search</button>
+<section class="flk-hero" aria-labelledby="hero-title">
+    <div class="flk-hero-inner">
+        <h1 id="hero-title">Hire local builders.<br>Or list your own work.</h1>
+
+        <form class="flk-search" action="{{ url_for('services') }}" method="get" role="search">
+            <label class="flk-sr-only" for="home-service-search">Search services</label>
+            <input id="home-service-search" class="flk-search-input" name="q" type="search" maxlength="100"
+                   placeholder="Sinhala OCR, demand forecast, dashboard...">
+            <button class="flk-search-btn" type="submit" aria-label="Search services">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <line x1="16.65" y1="16.65" x2="21" y2="21"></line>
+                </svg>
+            </button>
         </form>
+
+        <nav class="flk-pills" aria-label="Popular categories">
+            <a class="flk-pill" href="{{ url_for('services', q='Natural Language Processing') }}">NLP</a>
+            <a class="flk-pill" href="{{ url_for('services', q='Computer Vision') }}">Vision</a>
+            <a class="flk-pill" href="{{ url_for('services', q='Data Analytics') }}">Analytics</a>
+            <a class="flk-pill" href="{{ url_for('projects') }}">Open briefs</a>
+        </nav>
     </div>
-    <img src="{{ url_for('static', filename='images/workspace.webp') }}" alt="" width="900" height="560">
 </section>
-<section class="home-listings" aria-labelledby="home-services">
-    <div class="home-section-heading">
-        <h2 id="home-services">Browse services</h2>
-        <a href="{{ url_for('services') }}">View all services</a>
+
+<section class="flk-services-sec" aria-labelledby="featured-title">
+    <div class="flk-sec-head">
+        <h2 id="featured-title">Top packages</h2>
+        <a class="flk-see-all" href="{{ url_for('services') }}">See all</a>
     </div>
+
     {% if services %}
-        {% set photos = {'Natural Language Processing': 'classifier.webp', 'Computer Vision': 'vision.webp', 'Data Analytics': 'analytics.webp'} %}
-        <div class="home-service-grid">
+        <div class="flk-service-list">
             {% for service in services %}
-                <article class="uk-card panel home-service">
-                    <img src="{{ url_for('static', filename='images/' ~ photos.get(service.CategoryName, 'workspace.webp')) }}"
-                         alt="" loading="lazy" width="900" height="560">
-                    <h3>{{ service.Title }}</h3>
-                    <p class="muted">{{ service.Description|truncate(150) }}</p>
-                    <div class="home-service-meta">
-                        <a href="{{ url_for('public_profile', freelancer_id=service.FreelancerID) }}">{{ service.FreelancerName }}</a>
-                        <strong>USD {{ '%.2f'|format(service.Price) }}</strong>
+                {% if service.CategoryName == 'Natural Language Processing' %}
+                    {% set dot_class = 'flk-dot-blue' %}
+                {% elif service.CategoryName == 'Computer Vision' %}
+                    {% set dot_class = 'flk-dot-green' %}
+                {% elif service.CategoryName == 'Data Analytics' %}
+                    {% set dot_class = 'flk-dot-orange' %}
+                {% else %}
+                    {% set dot_class = 'flk-dot-red' %}
+                {% endif %}
+                <article class="flk-service-card">
+                    <div class="flk-service-top">
+                        <span class="flk-cat-pill">
+                            <span class="flk-dot {{ dot_class }}" aria-hidden="true"></span>
+                            {{ service.CategoryName }}
+                        </span>
+                        {% if service.AverageRating is defined and service.AverageRating is not none %}
+                            <span class="flk-rating">★ {{ '%.2f'|format(service.AverageRating) }}</span>
+                        {% endif %}
                     </div>
-                    <a class="uk-btn uk-btn-primary" href="{{ url_for('service_detail', service_id=service.ServiceID) }}"
-                       aria-label="View service: {{ service.Title }}">View service</a>
+
+                    <h3>
+                        <a href="{{ url_for('service_detail', service_id=service.ServiceID) }}">{{ service.Title }}</a>
+                    </h3>
+
+                    {% if service.Description %}
+                        <p class="flk-service-desc">{{ service.Description|truncate(120) }}</p>
+                    {% endif %}
+
+                    <div class="flk-service-foot">
+                        <div class="flk-service-meta">
+                            <a class="flk-freelancer" href="{{ url_for('public_profile', freelancer_id=service.FreelancerID) }}">{{ service.FreelancerName }}</a>
+                            {% if service.DeliveryDays is defined and service.DeliveryDays is not none %}
+                                <span class="flk-delivery">{{ service.DeliveryDays }} {{ 'day' if service.DeliveryDays == 1 else 'days' }}</span>
+                            {% endif %}
+                        </div>
+                        <span class="flk-price">USD {{ '%.2f'|format(service.Price) }}</span>
+                    </div>
                 </article>
             {% endfor %}
         </div>
     {% elif catalog_unavailable %}
-        <p class="panel muted" role="status">Services are temporarily unavailable. Please try again later.</p>
+        <div class="flk-state" role="status">
+            <p>Live listings couldn't load right now. Try refreshing in a moment, or check open project briefs.</p>
+            <div class="flk-state-actions">
+                <a class="flk-btn flk-btn-blue" href="{{ url_for('home') }}">Refresh</a>
+                <a class="flk-btn flk-btn-orange" href="{{ url_for('projects') }}">Browse briefs</a>
+            </div>
+        </div>
     {% else %}
-        <p class="panel muted">No services are currently available.</p>
+        <div class="flk-state" role="status">
+            <p>No packages are published yet. Post a brief so local engineers can send you estimates.</p>
+            <div class="flk-state-actions">
+                {% if current_user and current_user.RoleName == 'Client' %}
+                    <a class="flk-btn flk-btn-orange" href="{{ url_for('new_project') }}">Post a brief</a>
+                {% elif current_user and current_user.RoleName == 'Freelancer' %}
+                    <a class="flk-btn flk-btn-green" href="{{ url_for('new_service') }}">List a package</a>
+                {% else %}
+                    <a class="flk-btn flk-btn-orange" href="{{ url_for('signup', role='client') }}">Post a brief</a>
+                    <a class="flk-btn flk-btn-red" href="{{ url_for('signup', role='freelancer') }}">Create profile</a>
+                {% endif %}
+            </div>
+        </div>
     {% endif %}
 </section>
+
+<section class="flk-split" aria-label="Get started">
+    <div class="flk-lane">
+        <h2>Need something built?</h2>
+        <p>Pick a fixed-scope package with clear delivery days, or post a brief and compare local bids.</p>
+        <div class="flk-lane-actions">
+            {% if current_user %}
+                <a class="flk-btn flk-btn-orange" href="{{ url_for('dashboard') }}">Open dashboard</a>
+            {% else %}
+                <a class="flk-btn flk-btn-orange" href="{{ url_for('signup', role='client') }}">Post a brief</a>
+            {% endif %}
+            <a class="flk-text-link" href="{{ url_for('services') }}">Browse packages</a>
+        </div>
+    </div>
+
+    <div class="flk-lane">
+        <h2>Independent builder?</h2>
+        <p>Publish your technical packages, bid on open client briefs, and grow a verified track record.</p>
+        <div class="flk-lane-actions">
+            {% if current_user %}
+                <a class="flk-btn flk-btn-green" href="{{ url_for('projects') }}">View open briefs</a>
+            {% else %}
+                <a class="flk-btn flk-btn-red" href="{{ url_for('signup', role='freelancer') }}">Create profile</a>
+            {% endif %}
+            <a class="flk-text-link" href="{{ url_for('projects') }}">View open briefs</a>
+        </div>
+    </div>
+</section>
+
+<footer class="flk-footer">
+    <div class="flk-footer-left">
+        <span class="flk-wordmark">freelancer<span class="flk-wordmark-dot">.</span>lk</span>
+        <span class="flk-footer-note">Colombo · Kandy · Galle</span>
+    </div>
+    <nav class="flk-footer-nav" aria-label="Footer navigation">
+        <a href="{{ url_for('services') }}">Packages</a>
+        <a href="{{ url_for('projects') }}">Briefs</a>
+        {% if current_user %}
+            <a href="{{ url_for('dashboard') }}">Dashboard</a>
+        {% else %}
+            <a href="{{ url_for('login') }}">Log in</a>
+            <a href="{{ url_for('signup', role='client') }}">Client sign up</a>
+            <a href="{{ url_for('signup', role='freelancer') }}">Builder sign up</a>
+        {% endif %}
+    </nav>
+</footer>
 {% endblock %}
