@@ -1,5 +1,3 @@
--- AI Projects and Services Freelancing Platform
--- PUSL2019 - Information Management & Retrieval
 -- Complete database installation and demonstration data
 -- Requires SQL Server 2017 or later; target: SQL Server 2025 Express.
 -- Run once in a new query window. Existing databases are not replaced.

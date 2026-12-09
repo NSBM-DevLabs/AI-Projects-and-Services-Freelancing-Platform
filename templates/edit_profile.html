@@ -1,194 +1,194 @@
 {% extends "base.html" %}
 {% block title %}Edit profile - freelancer.lk{% endblock %}
-{% block body_class %} flk-page{% endblock %}
+{% block body_class %} inner-page{% endblock %}
 {% block content %}
-<section class="flk-page-hero flk-page-hero-compact" aria-label="Edit profile">
-    <div class="flk-page-hero-inner">
-        <a class="flk-back-link" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+<section class="page-header page-header-small" aria-label="Edit profile">
+    <div class="page-header-inner">
+        <a class="back-link" href="{{ url_for('dashboard') }}">Back to dashboard</a>
     </div>
 </section>
 
 <div class="profile-layout">
-    <aside class="flk-card profile-sidebar flk-stack" aria-labelledby="account-name">
+    <aside class="box profile-sidebar stack-list" aria-labelledby="account-name">
         <span class="dashboard-avatar" aria-hidden="true">{{ current_user.FullName[0]|upper }}</span>
         <div>
             <h2 id="account-name" style="margin: 0;">{{ current_user.FullName }}</h2>
-            <p class="flk-muted" style="margin: 0.3rem 0 0;">{{ current_user.Email }}</p>
+            <p class="muted-text" style="margin: 0.3rem 0 0;">{{ current_user.Email }}</p>
         </div>
-        <div><span class="flk-status-pill">{{ current_user.RoleName }}</span></div>
-        <div class="flk-form-actions" style="margin-top: 0;">
-            <a class="flk-btn flk-btn-ghost" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+        <div><span class="status-badge">{{ current_user.RoleName }}</span></div>
+        <div class="form-buttons" style="margin-top: 0;">
+            <a class="btn btn-outline" href="{{ url_for('dashboard') }}">Back to dashboard</a>
             {% if current_user.RoleName == 'Freelancer' %}
-            <a class="flk-text-link" href="{{ url_for('public_profile', freelancer_id=current_user.FreelancerID) }}">View public profile</a>
+            <a class="text-link" href="{{ url_for('public_profile', freelancer_id=current_user.FreelancerID) }}">View public profile</a>
             {% endif %}
         </div>
     </aside>
 
-    <div class="flk-stack profile-main">
+    <div class="stack-list profile-main">
     {% if current_user.RoleName == 'Freelancer' %}
-    <section class="flk-card profile-form flk-stack">
+    <section class="box profile-form stack-list">
         <header>
             <h1 style="margin: 0;">Edit builder profile</h1>
-            <p class="flk-muted" style="margin: 0.45rem 0 0;">Clients see these details on your public profile and service pages.</p>
+            <p class="muted-text" style="margin: 0.45rem 0 0;">Clients see these details on your public profile and service pages.</p>
         </header>
-        <form method="post" class="flk-form-stack">
+        <form method="post" class="form-list">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="flk-split-fields">
-                <div class="flk-field">
+            <div class="two-col-fields">
+                <div class="form-group">
                     <label for="first_name">First name</label>
-                    <input class="flk-input" id="first_name" name="first_name" maxlength="50" required value="{{ request.form.get('first_name', profile.FirstName) }}">
+                    <input class="input-box" id="first_name" name="first_name" maxlength="50" required value="{{ request.form.get('first_name', profile.FirstName) }}">
                 </div>
-                <div class="flk-field">
+                <div class="form-group">
                     <label for="last_name">Last name</label>
-                    <input class="flk-input" id="last_name" name="last_name" maxlength="50" required value="{{ request.form.get('last_name', profile.LastName) }}">
+                    <input class="input-box" id="last_name" name="last_name" maxlength="50" required value="{{ request.form.get('last_name', profile.LastName) }}">
                 </div>
             </div>
-            <div class="flk-split-fields">
-                <div class="flk-field">
+            <div class="two-col-fields">
+                <div class="form-group">
                     <label for="country">Country</label>
-                    <input class="flk-input" id="country" name="country" maxlength="100" value="{{ request.form.get('country', profile.Country or '') }}">
+                    <input class="input-box" id="country" name="country" maxlength="100" value="{{ request.form.get('country', profile.Country or '') }}">
                 </div>
-                <div class="flk-field">
+                <div class="form-group">
                     <label for="phone_number">Phone number</label>
-                    <input class="flk-input" id="phone_number" name="phone_number" maxlength="25" value="{{ request.form.get('phone_number', profile.PhoneNumber or '') }}">
+                    <input class="input-box" id="phone_number" name="phone_number" maxlength="25" value="{{ request.form.get('phone_number', profile.PhoneNumber or '') }}">
                 </div>
             </div>
-            <div class="flk-split-fields">
-                <div class="flk-field">
+            <div class="two-col-fields">
+                <div class="form-group">
                     <label for="professional_title">Professional title</label>
-                    <input class="flk-input" id="professional_title" name="professional_title" maxlength="150" value="{{ request.form.get('professional_title', profile.ProfessionalTitle or '') }}">
+                    <input class="input-box" id="professional_title" name="professional_title" maxlength="150" value="{{ request.form.get('professional_title', profile.ProfessionalTitle or '') }}">
                 </div>
-                <div class="flk-field">
+                <div class="form-group">
                     <label for="years_of_experience">Years of experience</label>
-                    <input class="flk-input" id="years_of_experience" name="years_of_experience" type="number" min="0" max="80" value="{{ request.form.get('years_of_experience', profile.YearsOfExperience) }}">
+                    <input class="input-box" id="years_of_experience" name="years_of_experience" type="number" min="0" max="80" value="{{ request.form.get('years_of_experience', profile.YearsOfExperience) }}">
                 </div>
             </div>
-            <div class="flk-field">
+            <div class="form-group">
                 <label for="biography">Biography</label>
-                <textarea class="flk-textarea" id="biography" name="biography" rows="5" maxlength="3000">{{ request.form.get('biography', profile.Biography or '') }}</textarea>
+                <textarea class="text-area" id="biography" name="biography" rows="5" maxlength="3000">{{ request.form.get('biography', profile.Biography or '') }}</textarea>
             </div>
-            <div class="flk-field">
+            <div class="form-group">
                 <label for="portfolio_url">Portfolio URL</label>
-                <input class="flk-input" id="portfolio_url" name="portfolio_url" maxlength="500" value="{{ request.form.get('portfolio_url', profile.PortfolioURL or '') }}">
+                <input class="input-box" id="portfolio_url" name="portfolio_url" maxlength="500" value="{{ request.form.get('portfolio_url', profile.PortfolioURL or '') }}">
             </div>
-            <label class="flk-checkbox-row">
+            <label class="check-row">
                 <input class="uk-checkbox" type="checkbox" name="is_available" value="1" {% if profile.IsAvailable %}checked{% endif %}>
                 <span>Available for new projects and service requests</span>
             </label>
-            <div class="flk-form-actions">
-                <button class="flk-btn flk-btn-green" type="submit">Save profile</button>
-                <a class="flk-text-link" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+            <div class="form-buttons">
+                <button class="btn btn-green" type="submit">Save profile</button>
+                <a class="text-link" href="{{ url_for('dashboard') }}">Back to dashboard</a>
             </div>
         </form>
     </section>
 
-    <section class="flk-card profile-form flk-stack">
+    <section class="box profile-form stack-list">
         <h2>Manage skills</h2>
         {% if freelancer_skills %}
-        <div class="flk-stack">
+        <div class="stack-list">
             {% for skill in freelancer_skills %}
-            <div class="flk-service-foot" style="margin-top: 0; padding-top: 0.65rem;">
+            <div class="card-footer" style="margin-top: 0; padding-top: 0.65rem;">
                 <span><strong>{{ skill.SkillName }}</strong> ({{ skill.CategoryName }}) · {{ skill.ProficiencyLevel }} · {{ skill.YearsOfExperience }} yrs</span>
                 <form method="post" action="{{ url_for('remove_freelancer_skill', skill_id=skill.SkillID) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="flk-btn flk-btn-ghost">Remove</button>
+                    <button type="submit" class="btn btn-outline">Remove</button>
                 </form>
             </div>
             {% endfor %}
         </div>
         {% else %}
-        <p class="flk-muted" style="margin: 0;">No skills added yet.</p>
+        <p class="muted-text" style="margin: 0;">No skills added yet.</p>
         {% endif %}
-        <form method="post" action="{{ url_for('save_freelancer_skill') }}" class="flk-form-stack">
+        <form method="post" action="{{ url_for('save_freelancer_skill') }}" class="form-list">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="flk-split-fields">
-                <div class="flk-field">
+            <div class="two-col-fields">
+                <div class="form-group">
                     <label for="skill_id">Skill</label>
-                    <select class="flk-select" id="skill_id" name="skill_id" required>
+                    <select class="select-box" id="skill_id" name="skill_id" required>
                         <option value="">Choose a skill</option>
                         {% for sk in all_skills %}
                         <option value="{{ sk.SkillID }}">{{ sk.SkillName }} ({{ sk.CategoryName }})</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="flk-field">
+                <div class="form-group">
                     <label for="proficiency_level">Proficiency</label>
-                    <select class="flk-select" id="proficiency_level" name="proficiency_level" required>
+                    <select class="select-box" id="proficiency_level" name="proficiency_level" required>
                         {% for level in proficiency_levels %}
                         <option value="{{ level }}">{{ level }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="flk-field">
+                <div class="form-group">
                     <label for="skill_years">Years</label>
-                    <input class="flk-input" id="skill_years" name="years_of_experience" type="number" min="0" max="80" value="1" required>
+                    <input class="input-box" id="skill_years" name="years_of_experience" type="number" min="0" max="80" value="1" required>
                 </div>
             </div>
-            <div class="flk-form-actions">
-                <button class="flk-btn flk-btn-blue" type="submit">Add or update skill</button>
+            <div class="form-buttons">
+                <button class="btn btn-blue" type="submit">Add or update skill</button>
             </div>
         </form>
     </section>
 
     {% else %}
-    <section class="flk-card profile-form flk-stack">
+    <section class="box profile-form stack-list">
         <header>
             <h1 style="margin: 0;">Edit client profile</h1>
-            <p class="flk-muted" style="margin: 0.45rem 0 0;">Update your contact and organization details.</p>
+            <p class="muted-text" style="margin: 0.45rem 0 0;">Update your contact and organization details.</p>
         </header>
-        <form method="post" class="flk-form-stack">
+        <form method="post" class="form-list">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="flk-split-fields">
-                <div class="flk-field">
+            <div class="two-col-fields">
+                <div class="form-group">
                     <label for="first_name">First name</label>
-                    <input class="flk-input" id="first_name" name="first_name" maxlength="50" required value="{{ request.form.get('first_name', profile.FirstName) }}">
+                    <input class="input-box" id="first_name" name="first_name" maxlength="50" required value="{{ request.form.get('first_name', profile.FirstName) }}">
                 </div>
-                <div class="flk-field">
+                <div class="form-group">
                     <label for="last_name">Last name</label>
-                    <input class="flk-input" id="last_name" name="last_name" maxlength="50" required value="{{ request.form.get('last_name', profile.LastName) }}">
+                    <input class="input-box" id="last_name" name="last_name" maxlength="50" required value="{{ request.form.get('last_name', profile.LastName) }}">
                 </div>
             </div>
-            <div class="flk-split-fields">
-                <div class="flk-field">
+            <div class="two-col-fields">
+                <div class="form-group">
                     <label for="country">Country</label>
-                    <input class="flk-input" id="country" name="country" maxlength="100" value="{{ request.form.get('country', profile.Country or '') }}">
+                    <input class="input-box" id="country" name="country" maxlength="100" value="{{ request.form.get('country', profile.Country or '') }}">
                 </div>
-                <div class="flk-field">
+                <div class="form-group">
                     <label for="phone_number">Phone number</label>
-                    <input class="flk-input" id="phone_number" name="phone_number" maxlength="25" value="{{ request.form.get('phone_number', profile.PhoneNumber or '') }}">
+                    <input class="input-box" id="phone_number" name="phone_number" maxlength="25" value="{{ request.form.get('phone_number', profile.PhoneNumber or '') }}">
                 </div>
             </div>
-            <div class="flk-split-fields">
-                <div class="flk-field">
+            <div class="two-col-fields">
+                <div class="form-group">
                     <label for="client_type">Client type</label>
                     {% set selected_type = request.form.get('client_type', profile.ClientType) %}
-                    <select class="flk-select" id="client_type" name="client_type">
+                    <select class="select-box" id="client_type" name="client_type">
                         <option value="Individual" {% if selected_type == 'Individual' %}selected{% endif %}>Individual</option>
                         <option value="Organization" {% if selected_type == 'Organization' %}selected{% endif %}>Organization</option>
                     </select>
                 </div>
-                <div class="flk-field">
+                <div class="form-group">
                     <label for="organization_name">Organization name (required for organizations)</label>
-                    <input class="flk-input" id="organization_name" name="organization_name" maxlength="150" value="{{ request.form.get('organization_name', profile.OrganizationName or '') }}">
+                    <input class="input-box" id="organization_name" name="organization_name" maxlength="150" value="{{ request.form.get('organization_name', profile.OrganizationName or '') }}">
                 </div>
             </div>
-            <div class="flk-split-fields">
-                <div class="flk-field">
+            <div class="two-col-fields">
+                <div class="form-group">
                     <label for="industry">Industry</label>
-                    <input class="flk-input" id="industry" name="industry" maxlength="100" value="{{ request.form.get('industry', profile.Industry or '') }}">
+                    <input class="input-box" id="industry" name="industry" maxlength="100" value="{{ request.form.get('industry', profile.Industry or '') }}">
                 </div>
-                <div class="flk-field">
+                <div class="form-group">
                     <label for="website_url">Website URL</label>
-                    <input class="flk-input" id="website_url" name="website_url" maxlength="500" value="{{ request.form.get('website_url', profile.WebsiteURL or '') }}">
+                    <input class="input-box" id="website_url" name="website_url" maxlength="500" value="{{ request.form.get('website_url', profile.WebsiteURL or '') }}">
                 </div>
             </div>
-            <div class="flk-field">
+            <div class="form-group">
                 <label for="description">Description</label>
-                <textarea class="flk-textarea" id="description" name="description" rows="4" maxlength="2000">{{ request.form.get('description', profile.Description or '') }}</textarea>
+                <textarea class="text-area" id="description" name="description" rows="4" maxlength="2000">{{ request.form.get('description', profile.Description or '') }}</textarea>
             </div>
-            <div class="flk-form-actions">
-                <button class="flk-btn flk-btn-orange" type="submit">Save profile</button>
-                <a class="flk-text-link" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+            <div class="form-buttons">
+                <button class="btn btn-orange" type="submit">Save profile</button>
+                <a class="text-link" href="{{ url_for('dashboard') }}">Back to dashboard</a>
             </div>
         </form>
     </section>

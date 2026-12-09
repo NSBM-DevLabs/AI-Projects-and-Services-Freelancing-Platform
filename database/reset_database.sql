@@ -1,5 +1,3 @@
--- AI Projects and Services Freelancing Platform
--- PUSL2019 - Information Management & Retrieval
 -- Reset the disposable test database
 
 USE master;

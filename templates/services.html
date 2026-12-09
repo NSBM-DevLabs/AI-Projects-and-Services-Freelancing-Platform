@@ -1,33 +1,33 @@
 {% extends "base.html" %}
 {% block title %}Browse Packages - freelancer.lk{% endblock %}
-{% block body_class %} flk-page{% endblock %}
+{% block body_class %} inner-page{% endblock %}
 {% block content %}
-<section class="flk-page-hero" aria-labelledby="services-page-title">
-    <div class="flk-page-hero-inner">
+<section class="page-header" aria-labelledby="services-page-title">
+    <div class="page-header-inner">
         <h1 id="services-page-title">Browse packages</h1>
-        <p class="flk-page-lead">Fixed-scope engineering and data packages from builders across Colombo, Kandy, and Galle.</p>
+        <p class="page-subtitle">Fixed-scope engineering and data packages from builders across Colombo, Kandy, and Galle.</p>
     </div>
 </section>
 
-<form method="get" action="{{ url_for('services') }}" class="flk-filter-bar" role="search">
-    <div class="flk-filter-field flk-filter-grow">
+<form method="get" action="{{ url_for('services') }}" class="filter-bar" role="search">
+    <div class="filter-item filter-search">
         <label for="q">Search</label>
-        <input class="flk-input" id="q" name="q" type="search" maxlength="100"
+        <input class="input-box" id="q" name="q" type="search" maxlength="100"
                placeholder="Sinhala OCR, forecasting, dashboard..." value="{{ search }}">
     </div>
-    <div class="flk-filter-field">
+    <div class="filter-item">
         <label for="category">Category</label>
-        <select class="flk-select" id="category" name="category">
+        <select class="select-box" id="category" name="category">
             <option value="">All categories</option>
             {% for cat in categories %}
             <option value="{{ cat.CategoryID }}" {% if selected_category == cat.CategoryID %}selected{% endif %}>{{ cat.CategoryName }}</option>
             {% endfor %}
         </select>
     </div>
-    <div class="flk-filter-actions">
-        <button class="flk-btn flk-btn-green" type="submit">Filter</button>
+    <div class="filter-buttons">
+        <button class="btn btn-green" type="submit">Filter</button>
         {% if search or selected_category %}
-        <a class="flk-text-link" href="{{ url_for('services') }}">Clear</a>
+        <a class="text-link" href="{{ url_for('services') }}">Clear</a>
         {% endif %}
     </div>
 </form>

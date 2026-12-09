@@ -1,47 +1,47 @@
 {% extends "base.html" %}
 {% block title %}{{ project.Title }} - freelancer.lk{% endblock %}
-{% block body_class %} flk-page{% endblock %}
+{% block body_class %} inner-page{% endblock %}
 {% block content %}
-<section class="flk-page-hero flk-page-hero-compact" aria-labelledby="project-detail-title">
-    <div class="flk-page-hero-inner">
-        <a class="flk-back-link" href="{{ url_for('projects') }}">Open briefs</a>
-        <div class="flk-service-top" style="justify-content: flex-start; margin-bottom: 0.65rem;">
-            <span class="flk-cat-pill">{{ project.CategoryName }}</span>
-            <span class="flk-status-pill">{{ project.ProjectType }}</span>
-            <span class="flk-status-pill">{{ project.Status }}</span>
+<section class="page-header page-header-small" aria-labelledby="project-detail-title">
+    <div class="page-header-inner">
+        <a class="back-link" href="{{ url_for('projects') }}">Open briefs</a>
+        <div class="card-top" style="justify-content: flex-start; margin-bottom: 0.65rem;">
+            <span class="category-badge">{{ project.CategoryName }}</span>
+            <span class="status-badge">{{ project.ProjectType }}</span>
+            <span class="status-badge">{{ project.Status }}</span>
         </div>
         <h1 id="project-detail-title">{{ project.Title }}</h1>
-        <div class="flk-meta-line">
+        <div class="meta-row">
             <span>Client: {{ project.OrganizationName or project.ClientName }}</span>
             <span>· Budget: USD {{ "%.2f"|format(project.Budget) }}</span>
             <span>· Deadline: {{ project.Deadline.strftime('%Y-%m-%d %H:%M') if project.Deadline else '' }} UTC</span>
         </div>
-        <p class="flk-page-lead flk-preserve-lines">{{ project.Description }}</p>
+        <p class="page-subtitle pre-lines">{{ project.Description }}</p>
     </div>
 </section>
 
-<div class="flk-stack">
+<div class="stack-list">
     {% if requirements %}
-    <section class="flk-card flk-stack">
+    <section class="box stack-list">
         <h2>Project requirements</h2>
         {% for req in requirements %}
         <div>
             <p style="margin: 0;">
                 <strong>{{ req.RequirementTitle }}</strong>
-                <span class="flk-status-pill">{{ "Mandatory" if req.IsMandatory else "Optional" }}</span>
+                <span class="status-badge">{{ "Mandatory" if req.IsMandatory else "Optional" }}</span>
             </p>
-            <p class="flk-muted flk-preserve-lines" style="margin: 0.35rem 0 0;">{{ req.Description }}</p>
+            <p class="muted-text pre-lines" style="margin: 0.35rem 0 0;">{{ req.Description }}</p>
         </div>
         {% endfor %}
     </section>
     {% endif %}
 
     {% if required_skills %}
-    <section class="flk-card flk-stack">
+    <section class="box stack-list">
         <h2>Required skills</h2>
-        <div class="flk-form-actions" style="margin-top: 0;">
+        <div class="form-buttons" style="margin-top: 0;">
             {% for sk in required_skills %}
-            <span class="flk-cat-pill">
+            <span class="category-badge">
                 {{ sk.SkillName }} · min {{ sk.MinimumProficiency }} ({{ "Required" if sk.IsMandatory else "Preferred" }})
             </span>
             {% endfor %}
@@ -50,59 +50,59 @@
     {% endif %}
 
     {% if project.AssignmentID %}
-    <section class="flk-card flk-stack">
+    <section class="box stack-list">
         <h2>Assignment &amp; workflow</h2>
         <p style="margin: 0;">
             Assigned builder:
-            <a class="flk-freelancer" href="{{ url_for('public_profile', freelancer_id=project.FreelancerID) }}">{{ project.FreelancerName }}</a> ·
+            <a class="user-link" href="{{ url_for('public_profile', freelancer_id=project.FreelancerID) }}">{{ project.FreelancerName }}</a> ·
             Agreed amount: <strong>USD {{ "%.2f"|format(project.AgreedAmount) }}</strong> ·
             Assignment status: <strong>{{ project.AssignmentStatus }}</strong> ·
             Due: {{ project.DueAt.strftime('%Y-%m-%d %H:%M') if project.DueAt else '' }} UTC
         </p>
         {% if payment_summary and payment_summary.StageProgressPercent is not none %}
         <div>
-            <p class="flk-muted" style="margin: 0 0 0.45rem;">Stage progress: {{ payment_summary.StageProgressPercent }}%</p>
-            <div class="flk-progress-track"><div class="flk-progress-fill" style="width: {{ payment_summary.StageProgressPercent }}%;"></div></div>
+            <p class="muted-text" style="margin: 0 0 0.45rem;">Stage progress: {{ payment_summary.StageProgressPercent }}%</p>
+            <div class="progress-bar"><div class="progress-fill" style="width: {{ payment_summary.StageProgressPercent }}%;"></div></div>
         </div>
         {% endif %}
 
-        <div class="flk-form-actions" style="margin-top: 0;">
+        <div class="form-buttons" style="margin-top: 0;">
             {% if is_assigned_freelancer and project.Status == 'Assigned' %}
             <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="flk-btn flk-btn-green" type="submit" name="new_status" value="InProgress">Start work</button>
+                <button class="btn btn-green" type="submit" name="new_status" value="InProgress">Start work</button>
             </form>
             {% endif %}
             {% if is_assigned_freelancer and project.Status == 'InProgress' %}
             <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="flk-btn flk-btn-green" type="submit" name="new_status" value="Submitted">Submit work for review</button>
+                <button class="btn btn-green" type="submit" name="new_status" value="Submitted">Submit work for review</button>
             </form>
             {% endif %}
             {% if is_owner_client and project.Status == 'Submitted' %}
             <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="flk-btn flk-btn-green" type="submit" name="new_status" value="Completed">Approve &amp; complete</button>
+                <button class="btn btn-green" type="submit" name="new_status" value="Completed">Approve &amp; complete</button>
             </form>
             <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="flk-btn flk-btn-ghost" type="submit" name="new_status" value="InProgress">Request revisions</button>
+                <button class="btn btn-outline" type="submit" name="new_status" value="InProgress">Request revisions</button>
             </form>
             {% endif %}
             {% if is_owner_client and project.Status in ('Assigned', 'InProgress', 'Submitted') %}
             <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="flk-btn flk-btn-red" type="submit" name="new_status" value="Cancelled">Cancel project</button>
+                <button class="btn btn-red" type="submit" name="new_status" value="Cancelled">Cancel project</button>
             </form>
             {% endif %}
         </div>
     </section>
     {% elif is_owner_client and project.Status == 'Open' %}
-    <section class="flk-card flk-stack">
-        <div class="flk-form-actions" style="margin-top: 0;">
+    <section class="box stack-list">
+        <div class="form-buttons" style="margin-top: 0;">
             <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="flk-btn flk-btn-red" type="submit" name="new_status" value="Cancelled">Cancel open project</button>
+                <button class="btn btn-red" type="submit" name="new_status" value="Cancelled">Cancel open project</button>
             </form>
         </div>
     </section>
@@ -110,15 +110,15 @@
 
     {% if project.ProjectType == 'Posted' and project.Status == 'Open' %}
         {% if not current_user %}
-        <section class="flk-card flk-stack">
+        <section class="box stack-list">
             <h2>Want to bid on this brief?</h2>
-            <p class="flk-muted" style="margin: 0;">Log in as a builder to submit a proposal.</p>
-            <div class="flk-form-actions" style="margin-top: 0;">
-                <a class="flk-btn flk-btn-green" href="{{ url_for('login', next=url_for('project_detail', project_id=project.ProjectID)) }}">Log in to submit proposal</a>
+            <p class="muted-text" style="margin: 0;">Log in as a builder to submit a proposal.</p>
+            <div class="form-buttons" style="margin-top: 0;">
+                <a class="btn btn-green" href="{{ url_for('login', next=url_for('project_detail', project_id=project.ProjectID)) }}">Log in to submit proposal</a>
             </div>
         </section>
         {% elif current_user.RoleName == 'Freelancer' %}
-        <section class="flk-card flk-stack">
+        <section class="box stack-list">
             <h2>Your proposal</h2>
             {% if my_proposal %}
             <p style="margin: 0;">
@@ -126,33 +126,33 @@
                 {{ my_proposal.EstimatedDeliveryDays }} days ·
                 Status: <strong>{{ my_proposal.Status }}</strong>
             </p>
-            <p class="flk-preserve-lines" style="margin: 0;">{{ my_proposal.CoverLetter }}</p>
+            <p class="pre-lines" style="margin: 0;">{{ my_proposal.CoverLetter }}</p>
             {% if my_proposal.Status == 'Pending' %}
             <form method="post" action="{{ url_for('withdraw_proposal', proposal_id=my_proposal.ProposalID) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="project_id" value="{{ project.ProjectID }}">
-                <button type="submit" class="flk-btn flk-btn-ghost">Withdraw proposal</button>
+                <button type="submit" class="btn btn-outline">Withdraw proposal</button>
             </form>
             {% endif %}
             {% else %}
-            <form method="post" action="{{ url_for('submit_proposal', project_id=project.ProjectID) }}" class="flk-form-stack">
+            <form method="post" action="{{ url_for('submit_proposal', project_id=project.ProjectID) }}" class="form-list">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="flk-split-fields">
-                    <div class="flk-field">
+                <div class="two-col-fields">
+                    <div class="form-group">
                         <label for="proposed_amount">Bid amount (USD)</label>
-                        <input class="flk-input" id="proposed_amount" name="proposed_amount" type="number" min="0.01" step="0.01" required value="{{ '%.2f'|format(project.Budget) }}">
+                        <input class="input-box" id="proposed_amount" name="proposed_amount" type="number" min="0.01" step="0.01" required value="{{ '%.2f'|format(project.Budget) }}">
                     </div>
-                    <div class="flk-field">
+                    <div class="form-group">
                         <label for="estimated_delivery_days">Estimated delivery (days)</label>
-                        <input class="flk-input" id="estimated_delivery_days" name="estimated_delivery_days" type="number" min="1" max="365" step="1" required value="7">
+                        <input class="input-box" id="estimated_delivery_days" name="estimated_delivery_days" type="number" min="1" max="365" step="1" required value="7">
                     </div>
                 </div>
-                <div class="flk-field">
+                <div class="form-group">
                     <label for="cover_letter">Cover letter / technical approach</label>
-                    <textarea class="flk-textarea" id="cover_letter" name="cover_letter" rows="4" maxlength="4000" required></textarea>
+                    <textarea class="text-area" id="cover_letter" name="cover_letter" rows="4" maxlength="4000" required></textarea>
                 </div>
-                <div class="flk-form-actions">
-                    <button class="flk-btn flk-btn-green" type="submit">Submit proposal</button>
+                <div class="form-buttons">
+                    <button class="btn btn-green" type="submit">Submit proposal</button>
                 </div>
             </form>
             {% endif %}
@@ -161,44 +161,44 @@
     {% endif %}
 
     {% if (is_owner_client or is_staff) and project.ProjectType == 'Posted' %}
-    <section class="flk-card flk-stack">
+    <section class="box stack-list">
         <h2>Proposals ({{ proposals|length }})</h2>
         {% for prop in proposals %}
-        <article class="flk-card flk-stack">
-            <div class="flk-service-foot" style="margin-top: 0; padding-top: 0; border-top: 0;">
+        <article class="box stack-list">
+            <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                 <div>
-                    <a class="flk-freelancer" href="{{ url_for('public_profile', freelancer_id=prop.FreelancerID) }}">{{ prop.FreelancerName }}</a>
-                    {% if prop.ProfessionalTitle %} · <span class="flk-muted">{{ prop.ProfessionalTitle }}</span>{% endif %}
+                    <a class="user-link" href="{{ url_for('public_profile', freelancer_id=prop.FreelancerID) }}">{{ prop.FreelancerName }}</a>
+                    {% if prop.ProfessionalTitle %} · <span class="muted-text">{{ prop.ProfessionalTitle }}</span>{% endif %}
                     {% if prop.AverageRating is not none %} · ★ {{ "%.2f"|format(prop.AverageRating) }}{% endif %}
                 </div>
-                <span><strong>USD {{ "%.2f"|format(prop.ProposedAmount) }}</strong> · {{ prop.EstimatedDeliveryDays }} days · <span class="flk-status-pill">{{ prop.Status }}</span></span>
+                <span><strong>USD {{ "%.2f"|format(prop.ProposedAmount) }}</strong> · {{ prop.EstimatedDeliveryDays }} days · <span class="status-badge">{{ prop.Status }}</span></span>
             </div>
-            <p class="flk-preserve-lines" style="margin: 0;">{{ prop.CoverLetter }}</p>
+            <p class="pre-lines" style="margin: 0;">{{ prop.CoverLetter }}</p>
             {% if is_owner_client and project.Status == 'Open' and prop.Status == 'Pending' %}
-            <div class="flk-form-actions" style="margin-top: 0;">
+            <div class="form-buttons" style="margin-top: 0;">
                 <form method="post" action="{{ url_for('accept_proposal', proposal_id=prop.ProposalID) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="project_id" value="{{ project.ProjectID }}">
-                    <button type="submit" class="flk-btn flk-btn-green">Accept proposal</button>
+                    <button type="submit" class="btn btn-green">Accept proposal</button>
                 </form>
                 <form method="post" action="{{ url_for('reject_proposal', proposal_id=prop.ProposalID) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="project_id" value="{{ project.ProjectID }}">
-                    <button type="submit" class="flk-btn flk-btn-ghost">Reject</button>
+                    <button type="submit" class="btn btn-outline">Reject</button>
                 </form>
             </div>
             {% endif %}
         </article>
         {% else %}
-        <p class="flk-muted" style="margin: 0;">No proposals submitted yet.</p>
+        <p class="muted-text" style="margin: 0;">No proposals submitted yet.</p>
         {% endfor %}
     </section>
     {% endif %}
 
     {% if (is_owner_client or is_staff) and matching_freelancers %}
-    <section class="flk-card flk-stack">
+    <section class="box stack-list">
         <h2>Matched builders (by required skills)</h2>
-        <div class="flk-table-wrap">
+        <div class="table-box">
             <table>
                 <thead>
                     <tr>
@@ -214,8 +214,8 @@
                     <tr>
                         <td>#{{ m.MatchRank }}</td>
                         <td>
-                            <a class="flk-freelancer" href="{{ url_for('public_profile', freelancer_id=m.FreelancerID) }}">{{ m.FreelancerName }}</a>
-                            {% if m.ProfessionalTitle %}<br><span class="flk-muted">{{ m.ProfessionalTitle }}</span>{% endif %}
+                            <a class="user-link" href="{{ url_for('public_profile', freelancer_id=m.FreelancerID) }}">{{ m.FreelancerName }}</a>
+                            {% if m.ProfessionalTitle %}<br><span class="muted-text">{{ m.ProfessionalTitle }}</span>{% endif %}
                         </td>
                         <td>{{ m.YearsOfExperience }} yrs</td>
                         <td>
@@ -231,59 +231,59 @@
     {% endif %}
 
     {% if project.AssignmentID and (is_owner_client or is_assigned_freelancer or is_staff) %}
-    <section class="flk-card flk-stack">
+    <section class="box stack-list">
         <h2>Simulated payments</h2>
         {% if payment_summary %}
-        <div class="flk-stats-row">
-            <div class="flk-stat-card">
-                <p class="flk-stat-label">Agreed amount</p>
-                <p class="flk-stat-val">USD {{ "%.2f"|format(payment_summary.AgreedAmount) }}</p>
+        <div class="stats-grid">
+            <div class="stat-box">
+                <p class="stat-title">Agreed amount</p>
+                <p class="stat-number">USD {{ "%.2f"|format(payment_summary.AgreedAmount) }}</p>
             </div>
-            <div class="flk-stat-card">
-                <p class="flk-stat-label">Total paid</p>
-                <p class="flk-stat-val">USD {{ "%.2f"|format(payment_summary.TotalPaid) }}</p>
+            <div class="stat-box">
+                <p class="stat-title">Total paid</p>
+                <p class="stat-number">USD {{ "%.2f"|format(payment_summary.TotalPaid) }}</p>
             </div>
-            <div class="flk-stat-card">
-                <p class="flk-stat-label">Outstanding balance</p>
-                <p class="flk-stat-val">USD {{ "%.2f"|format(payment_summary.OutstandingBalance) }}</p>
+            <div class="stat-box">
+                <p class="stat-title">Outstanding balance</p>
+                <p class="stat-number">USD {{ "%.2f"|format(payment_summary.OutstandingBalance) }}</p>
             </div>
-            <div class="flk-stat-card">
-                <p class="flk-stat-label">Platform commission (10%)</p>
-                <p class="flk-stat-val">USD {{ "%.2f"|format(payment_summary.PlatformCommission) }}</p>
+            <div class="stat-box">
+                <p class="stat-title">Platform commission (10%)</p>
+                <p class="stat-number">USD {{ "%.2f"|format(payment_summary.PlatformCommission) }}</p>
             </div>
         </div>
         {% endif %}
 
         {% if is_owner_client and project.AssignmentStatus == 'Active' and payment_summary and payment_summary.OutstandingBalance > 0 %}
-        <form method="post" action="{{ url_for('record_payment', assignment_id=project.AssignmentID) }}" class="flk-card flk-form-stack">
+        <form method="post" action="{{ url_for('record_payment', assignment_id=project.AssignmentID) }}" class="box form-list">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <h3>Record payment</h3>
-            <div class="flk-split-fields">
-                <div class="flk-field">
+            <div class="two-col-fields">
+                <div class="form-group">
                     <label for="amount">Amount (USD)</label>
-                    <input class="flk-input" id="amount" name="amount" type="number" min="0.01" max="{{ '%.2f'|format(payment_summary.OutstandingBalance) }}" step="0.01" required value="{{ '%.2f'|format(payment_summary.OutstandingBalance) }}">
+                    <input class="input-box" id="amount" name="amount" type="number" min="0.01" max="{{ '%.2f'|format(payment_summary.OutstandingBalance) }}" step="0.01" required value="{{ '%.2f'|format(payment_summary.OutstandingBalance) }}">
                 </div>
-                <div class="flk-field">
+                <div class="form-group">
                     <label for="payment_method">Payment method</label>
-                    <select class="flk-select" id="payment_method" name="payment_method" required>
+                    <select class="select-box" id="payment_method" name="payment_method" required>
                         {% for method in payment_methods %}
                         <option value="{{ method }}">{{ method }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="flk-field">
+                <div class="form-group">
                     <label for="transaction_reference">Reference (optional)</label>
-                    <input class="flk-input" id="transaction_reference" name="transaction_reference" maxlength="100" placeholder="Auto-generated if blank">
+                    <input class="input-box" id="transaction_reference" name="transaction_reference" maxlength="100" placeholder="Auto-generated if blank">
                 </div>
             </div>
-            <div class="flk-form-actions">
-                <button type="submit" class="flk-btn flk-btn-blue">Record simulated payment</button>
+            <div class="form-buttons">
+                <button type="submit" class="btn btn-blue">Record simulated payment</button>
             </div>
         </form>
         {% endif %}
 
         {% if payments %}
-        <div class="flk-table-wrap">
+        <div class="table-box">
             <table>
                 <thead>
                     <tr>
@@ -300,7 +300,7 @@
                         <td>{{ py.TransactionReference }}</td>
                         <td>{{ py.PaymentMethod }}</td>
                         <td>USD {{ "%.2f"|format(py.Amount) }}</td>
-                        <td><span class="flk-status-pill">{{ py.Status }}</span></td>
+                        <td><span class="status-badge">{{ py.Status }}</span></td>
                         <td>{{ (py.RefundedAt or py.PaidAt or py.CreatedAt).strftime('%Y-%m-%d %H:%M') }}</td>
                     </tr>
                     {% endfor %}
@@ -308,18 +308,18 @@
             </table>
         </div>
         {% else %}
-        <p class="flk-muted" style="margin: 0;">No simulated payments recorded yet.</p>
+        <p class="muted-text" style="margin: 0;">No simulated payments recorded yet.</p>
         {% endif %}
     </section>
 
-    <section class="flk-card flk-stack">
+    <section class="box stack-list">
         <h2>Reviews</h2>
         {% if project.AssignmentStatus == 'Completed' and (is_owner_client or is_assigned_freelancer) and not my_review %}
-        <form method="post" action="{{ url_for('submit_review', assignment_id=project.AssignmentID) }}" class="flk-form-stack">
+        <form method="post" action="{{ url_for('submit_review', assignment_id=project.AssignmentID) }}" class="form-list">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="flk-field">
+            <div class="form-group">
                 <label for="rating">Rating (1-5)</label>
-                <select class="flk-select" id="rating" name="rating" required>
+                <select class="select-box" id="rating" name="rating" required>
                     <option value="5">5 - Excellent</option>
                     <option value="4">4 - Good</option>
                     <option value="3">3 - Satisfactory</option>
@@ -327,66 +327,66 @@
                     <option value="1">1 - Poor</option>
                 </select>
             </div>
-            <div class="flk-field">
+            <div class="form-group">
                 <label for="comment">Comment (optional)</label>
-                <textarea class="flk-textarea" id="comment" name="comment" rows="3" maxlength="2000"></textarea>
+                <textarea class="text-area" id="comment" name="comment" rows="3" maxlength="2000"></textarea>
             </div>
-            <div class="flk-form-actions">
-                <button type="submit" class="flk-btn flk-btn-green">Submit review</button>
+            <div class="form-buttons">
+                <button type="submit" class="btn btn-green">Submit review</button>
             </div>
         </form>
         {% elif project.AssignmentStatus != 'Completed' %}
-        <p class="flk-muted" style="margin: 0;">Reviews open once the assignment is marked Completed.</p>
+        <p class="muted-text" style="margin: 0;">Reviews open once the assignment is marked Completed.</p>
         {% endif %}
 
         {% for rev in reviews %}
-        <article class="flk-card flk-stack">
+        <article class="box stack-list">
             <p style="margin: 0;"><strong>★ {{ rev.Rating }}/5</strong> by {{ rev.ReviewerName }} ({{ rev.ReviewerRole }})</p>
-            {% if rev.Comment %}<p class="flk-preserve-lines" style="margin: 0;">{{ rev.Comment }}</p>{% endif %}
+            {% if rev.Comment %}<p class="pre-lines" style="margin: 0;">{{ rev.Comment }}</p>{% endif %}
         </article>
         {% else %}
-        <p class="flk-muted" style="margin: 0;">No reviews submitted yet.</p>
+        <p class="muted-text" style="margin: 0;">No reviews submitted yet.</p>
         {% endfor %}
     </section>
 
-    <section class="flk-card flk-stack">
+    <section class="box stack-list">
         <h2>Disputes</h2>
         {% if (is_owner_client or is_assigned_freelancer) %}
-        <form method="post" action="{{ url_for('create_dispute', assignment_id=project.AssignmentID) }}" class="flk-form-stack">
+        <form method="post" action="{{ url_for('create_dispute', assignment_id=project.AssignmentID) }}" class="form-list">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="flk-field">
+            <div class="form-group">
                 <label for="subject">Raise a dispute (subject)</label>
-                <input class="flk-input" id="subject" name="subject" maxlength="200" required>
+                <input class="input-box" id="subject" name="subject" maxlength="200" required>
             </div>
-            <div class="flk-field">
+            <div class="form-group">
                 <label for="dispute_description">Details</label>
-                <textarea class="flk-textarea" id="dispute_description" name="description" rows="3" maxlength="4000" required></textarea>
+                <textarea class="text-area" id="dispute_description" name="description" rows="3" maxlength="4000" required></textarea>
             </div>
-            <div class="flk-form-actions">
-                <button type="submit" class="flk-btn flk-btn-red">Submit dispute</button>
+            <div class="form-buttons">
+                <button type="submit" class="btn btn-red">Submit dispute</button>
             </div>
         </form>
         {% endif %}
 
         {% for disp in disputes %}
-        <article class="flk-card flk-stack">
-            <p style="margin: 0;"><strong>{{ disp.Subject }}</strong> · <span class="flk-status-pill">{{ disp.Status }}</span></p>
-            <p class="flk-preserve-lines" style="margin: 0;">{{ disp.Description }}</p>
-            <p class="flk-muted" style="margin: 0;">Raised by {{ disp.RaisedByName }}</p>
+        <article class="box stack-list">
+            <p style="margin: 0;"><strong>{{ disp.Subject }}</strong> · <span class="status-badge">{{ disp.Status }}</span></p>
+            <p class="pre-lines" style="margin: 0;">{{ disp.Description }}</p>
+            <p class="muted-text" style="margin: 0;">Raised by {{ disp.RaisedByName }}</p>
             {% if disp.ResolutionNotes %}
-            <p style="margin: 0;"><strong>Resolution:</strong> <span class="flk-preserve-lines">{{ disp.ResolutionNotes }}</span></p>
+            <p style="margin: 0;"><strong>Resolution:</strong> <span class="pre-lines">{{ disp.ResolutionNotes }}</span></p>
             {% endif %}
         </article>
         {% else %}
-        <p class="flk-muted" style="margin: 0;">No disputes raised on this assignment.</p>
+        <p class="muted-text" style="margin: 0;">No disputes raised on this assignment.</p>
         {% endfor %}
     </section>
     {% endif %}
 
     {% if history %}
-    <section class="flk-card flk-stack">
+    <section class="box stack-list">
         <h2>Status history</h2>
-        <div class="flk-table-wrap">
+        <div class="table-box">
             <table>
                 <thead>
                     <tr>

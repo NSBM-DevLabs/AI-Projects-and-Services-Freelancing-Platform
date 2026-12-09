@@ -1,5 +1,3 @@
--- AI Projects and Services Freelancing Platform
--- PUSL2019 - Information Management & Retrieval
 -- Azure SQL Database setup script (consolidated from the four separate scripts)
 --
 -- Prerequisites:
@@ -14,10 +12,7 @@ IF DB_NAME() = N'master'
 GO
 
 
--- ===== Source: ddl_create_tables.sql =====
 
--- AI Projects and Services Freelancing Platform
--- PUSL2019 - Information Management & Retrieval
 -- Database creation and table definitions
 -- Requires SQL Server 2017 or later
 -- Target: SQL Server 2025 Express
@@ -856,10 +851,7 @@ GO
 
 
 
--- ===== Source: triggers_functions.sql =====
 
--- AI Projects and Services Freelancing Platform
--- PUSL2019 - Information Management & Retrieval
 -- Database triggers and user-defined functions
 
 
@@ -1520,10 +1512,7 @@ GO
 
 
 
--- ===== Source: views_procedures.sql =====
 
--- AI Projects and Services Freelancing Platform
--- PUSL2019 - Information Management & Retrieval
 -- Database views and stored procedures
 
 
@@ -2768,10 +2757,7 @@ GO
 
 
 
--- ===== Source: dml_sample_data.sql =====
 
--- AI Projects and Services Freelancing Platform
--- PUSL2019 - Information Management & Retrieval
 -- Permanent demonstration data
 -- Run once after installing the tables, triggers, functions and procedures.
 -- Demo accounts use the README demo password; never use it for real accounts.

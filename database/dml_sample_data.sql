@@ -1,5 +1,3 @@
--- AI Projects and Services Freelancing Platform
--- PUSL2019 - Information Management & Retrieval
 -- Permanent demonstration data
 -- Run once after installing the tables, triggers, functions and procedures.
 -- Demo accounts use the README demo password; never use it for real accounts.

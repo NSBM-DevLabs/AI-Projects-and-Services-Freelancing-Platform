@@ -1,26 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Dashboard - freelancer.lk{% endblock %}
-{% block body_class %} flk-page{% endblock %}
+{% block body_class %} inner-page{% endblock %}
 {% block content %}
 {% set is_freelancer = current_user.RoleName == "Freelancer" %}
 {% set pending_count = requests|selectattr("Status", "equalto", "Pending")|list|length %}
-<section class="flk-page-hero flk-page-hero-compact" aria-labelledby="dashboard-title">
-    <div class="flk-page-hero-inner">
-        <div class="flk-page-hero-row">
+<section class="page-header page-header-small" aria-labelledby="dashboard-title">
+    <div class="page-header-inner">
+        <div class="page-header-row">
             <div class="dashboard-identity">
                 <span class="dashboard-avatar" aria-hidden="true">{{ current_user.FullName[0]|upper }}</span>
                 <div>
                     <h1 id="dashboard-title">{{ "Builder dashboard" if is_freelancer else "Client dashboard" }}</h1>
-                    <p class="flk-page-lead" style="margin-top: 0.25rem;">{{ current_user.FullName }} · {{ current_user.Email }}</p>
+                    <p class="page-subtitle" style="margin-top: 0.25rem;">{{ current_user.FullName }} · {{ current_user.Email }}</p>
                 </div>
             </div>
-            <div class="flk-form-actions" style="margin-top: 0;">
+            <div class="form-buttons" style="margin-top: 0;">
                 {% if is_freelancer %}
-                    <a href="{{ url_for('new_service') }}" class="flk-btn flk-btn-green">Publish service</a>
-                    <a href="{{ url_for('projects') }}" class="flk-btn flk-btn-ghost">Browse open briefs</a>
+                    <a href="{{ url_for('new_service') }}" class="btn btn-green">Publish service</a>
+                    <a href="{{ url_for('projects') }}" class="btn btn-outline">Browse open briefs</a>
                 {% else %}
-                    <a href="{{ url_for('new_project') }}" class="flk-btn flk-btn-orange">Post a brief</a>
-                    <a href="{{ url_for('services') }}" class="flk-btn flk-btn-ghost">Browse services</a>
+                    <a href="{{ url_for('new_project') }}" class="btn btn-orange">Post a brief</a>
+                    <a href="{{ url_for('services') }}" class="btn btn-outline">Browse services</a>
                 {% endif %}
             </div>
         </div>
@@ -46,21 +46,21 @@
     <section class="dashboard-content" aria-label="Dashboard overview">
         <dl class="dashboard-summary" aria-label="Activity summary">
             {% if is_freelancer %}
-            <div class="flk-card flk-stat-card"><dt>Published services</dt><dd>{{ owned_services|selectattr("Status", "equalto", "Active")|list|length }}</dd></div>
-            <div class="flk-card flk-stat-card"><dt>Pending requests</dt><dd>{{ pending_count }}</dd></div>
-            <div class="flk-card flk-stat-card"><dt>Assigned projects</dt><dd>{{ assignments|length }}</dd></div>
+            <div class="box stat-box"><dt>Published services</dt><dd>{{ owned_services|selectattr("Status", "equalto", "Active")|list|length }}</dd></div>
+            <div class="box stat-box"><dt>Pending requests</dt><dd>{{ pending_count }}</dd></div>
+            <div class="box stat-box"><dt>Assigned projects</dt><dd>{{ assignments|length }}</dd></div>
             {% else %}
-            <div class="flk-card flk-stat-card"><dt>Your projects</dt><dd>{{ projects|length }}</dd></div>
-            <div class="flk-card flk-stat-card"><dt>Service requests</dt><dd>{{ requests|length }}</dd></div>
-            <div class="flk-card flk-stat-card"><dt>Awaiting reply</dt><dd>{{ pending_count }}</dd></div>
+            <div class="box stat-box"><dt>Your projects</dt><dd>{{ projects|length }}</dd></div>
+            <div class="box stat-box"><dt>Service requests</dt><dd>{{ requests|length }}</dd></div>
+            <div class="box stat-box"><dt>Awaiting reply</dt><dd>{{ pending_count }}</dd></div>
             {% endif %}
         </dl>
 
         {% if is_freelancer %}
-        <section class="flk-card flk-stack">
+        <section class="box stack-list">
             <h2 id="your-services">Your service packages</h2>
             {% if owned_services %}
-            <div class="flk-table-wrap records-wrap">
+            <div class="table-box records-wrap">
                 <table class="records-table" role="table">
                     <thead role="rowgroup">
                         <tr role="row">
@@ -75,20 +75,20 @@
                     <tbody role="rowgroup">
                         {% for svc in owned_services %}
                         <tr role="row">
-                            <td role="cell"><a class="flk-freelancer" href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
+                            <td role="cell"><a class="user-link" href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Category</span>{{ svc.CategoryName }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Price</span>USD {{ "%.2f"|format(svc.Price) }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Delivery</span>{{ svc.DeliveryDays }}d</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="flk-status-pill">{{ svc.Status }}</span></td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="status-badge">{{ svc.Status }}</span></td>
                             <td class="record-action-cell" role="cell">
                                 <div class="record-actions">
-                                    <a href="{{ url_for('edit_service', service_id=svc.ServiceID) }}" class="flk-btn flk-btn-ghost">Edit</a>
+                                    <a href="{{ url_for('edit_service', service_id=svc.ServiceID) }}" class="btn btn-outline">Edit</a>
                                     <form method="post" action="{{ url_for('toggle_service_status', service_id=svc.ServiceID) }}">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         {% if svc.Status == 'Active' %}
-                                        <button type="submit" class="flk-btn flk-btn-ghost" name="status" value="Inactive">Pause</button>
+                                        <button type="submit" class="btn btn-outline" name="status" value="Inactive">Pause</button>
                                         {% else %}
-                                        <button type="submit" class="flk-btn flk-btn-green" name="status" value="Active">Activate</button>
+                                        <button type="submit" class="btn btn-green" name="status" value="Active">Activate</button>
                                         {% endif %}
                                     </form>
                                 </div>
@@ -99,92 +99,92 @@
                 </table>
             </div>
             {% else %}
-            <p class="flk-muted" style="margin: 0;">You have not published any service packages yet.</p>
+            <p class="muted-text" style="margin: 0;">You have not published any service packages yet.</p>
             {% endif %}
         </section>
 
-        <section class="flk-stack workspace-section">
+        <section class="stack-list workspace-section">
             <h2 id="service-requests">Incoming service requests</h2>
             {% for item in requests %}
-            <article class="flk-card flk-stack">
-                <div class="flk-service-foot" style="margin-top: 0; padding-top: 0; border-top: 0;">
+            <article class="box stack-list">
+                <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
                         <h3 style="margin: 0;">{{ item.ServiceTitle }}</h3>
-                        <p class="flk-muted" style="margin: 0.25rem 0 0;">From {{ item.OrganizationName or item.ClientName }} · USD {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">From {{ item.OrganizationName or item.ClientName }} · USD {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
                     </div>
-                    <span class="flk-status-pill">{{ item.Status }}</span>
+                    <span class="status-badge">{{ item.Status }}</span>
                 </div>
-                <p class="flk-preserve-lines" style="margin: 0;">{{ item.Requirements }}</p>
+                <p class="pre-lines" style="margin: 0;">{{ item.Requirements }}</p>
                 {% if item.Status == 'Pending' %}
-                <div class="flk-form-actions" style="margin-top: 0;">
+                <div class="form-buttons" style="margin-top: 0;">
                     <form method="post" action="{{ url_for('accept_request', request_id=item.RequestID) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="flk-btn flk-btn-green">Accept request</button>
+                        <button type="submit" class="btn btn-green">Accept request</button>
                     </form>
                     <form method="post" action="{{ url_for('reject_request', request_id=item.RequestID) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="flk-btn flk-btn-ghost">Reject</button>
+                        <button type="submit" class="btn btn-outline">Reject</button>
                     </form>
                 </div>
                 {% elif item.ProjectID %}
-                <div><a class="flk-text-link" href="{{ url_for('project_detail', project_id=item.ProjectID) }}">Open project workspace</a></div>
+                <div><a class="text-link" href="{{ url_for('project_detail', project_id=item.ProjectID) }}">Open project workspace</a></div>
                 {% endif %}
             </article>
             {% else %}
-            <div class="flk-card"><p class="flk-muted" style="margin: 0;">No service requests received yet.</p></div>
+            <div class="box"><p class="muted-text" style="margin: 0;">No service requests received yet.</p></div>
             {% endfor %}
         </section>
 
-        <section class="flk-stack workspace-section">
+        <section class="stack-list workspace-section">
             <h2 id="your-proposals">Your submitted proposals</h2>
             {% for prop in proposals %}
-            <article class="flk-card flk-stack">
-                <div class="flk-service-foot" style="margin-top: 0; padding-top: 0; border-top: 0;">
+            <article class="box stack-list">
+                <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
-                        <h3 style="margin: 0;"><a class="flk-freelancer" href="{{ url_for('project_detail', project_id=prop.ProjectID) }}">{{ prop.ProjectTitle }}</a></h3>
-                        <p class="flk-muted" style="margin: 0.25rem 0 0;">Client: {{ prop.ClientName }} · Bid USD {{ "%.2f"|format(prop.ProposedAmount) }} · {{ prop.EstimatedDeliveryDays }} days</p>
+                        <h3 style="margin: 0;"><a class="user-link" href="{{ url_for('project_detail', project_id=prop.ProjectID) }}">{{ prop.ProjectTitle }}</a></h3>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">Client: {{ prop.ClientName }} · Bid USD {{ "%.2f"|format(prop.ProposedAmount) }} · {{ prop.EstimatedDeliveryDays }} days</p>
                     </div>
-                    <span class="flk-status-pill">{{ prop.Status }}</span>
+                    <span class="status-badge">{{ prop.Status }}</span>
                 </div>
                 {% if prop.Status == 'Pending' %}
                 <form method="post" action="{{ url_for('withdraw_proposal', proposal_id=prop.ProposalID) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="project_id" value="{{ prop.ProjectID }}">
-                    <button type="submit" class="flk-btn flk-btn-ghost">Withdraw proposal</button>
+                    <button type="submit" class="btn btn-outline">Withdraw proposal</button>
                 </form>
                 {% endif %}
             </article>
             {% else %}
-            <div class="flk-card"><p class="flk-muted" style="margin: 0;">You have not submitted any project proposals yet.</p></div>
+            <div class="box"><p class="muted-text" style="margin: 0;">You have not submitted any project proposals yet.</p></div>
             {% endfor %}
         </section>
 
-        <section class="flk-stack workspace-section">
+        <section class="stack-list workspace-section">
             <h2 id="your-projects">Assigned projects</h2>
             {% for item in assignments %}
-            <article class="flk-card flk-stack">
-                <div class="flk-service-foot" style="margin-top: 0; padding-top: 0; border-top: 0;">
+            <article class="box stack-list">
+                <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
-                        <h3 style="margin: 0;"><a class="flk-freelancer" href="{{ url_for('project_detail', project_id=item.ProjectID) }}">{{ item.ProjectTitle }}</a></h3>
-                        <p class="flk-muted" style="margin: 0.25rem 0 0;">{{ item.ProjectType }} · Client: {{ item.OrganizationName or item.ClientName }} · Agreed USD {{ "%.2f"|format(item.AgreedAmount) }} · Paid USD {{ "%.2f"|format(item.TotalPaid) }}</p>
+                        <h3 style="margin: 0;"><a class="user-link" href="{{ url_for('project_detail', project_id=item.ProjectID) }}">{{ item.ProjectTitle }}</a></h3>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">{{ item.ProjectType }} · Client: {{ item.OrganizationName or item.ClientName }} · Agreed USD {{ "%.2f"|format(item.AgreedAmount) }} · Paid USD {{ "%.2f"|format(item.TotalPaid) }}</p>
                     </div>
-                    <span class="flk-status-pill">{{ "In Progress" if item.ProjectStatus == "InProgress" else item.ProjectStatus }}</span>
+                    <span class="status-badge">{{ "In Progress" if item.ProjectStatus == "InProgress" else item.ProjectStatus }}</span>
                 </div>
             </article>
             {% else %}
-            <div class="flk-card"><p class="flk-muted" style="margin: 0;">Assigned projects appear here once a proposal or service request is accepted.</p></div>
+            <div class="box"><p class="muted-text" style="margin: 0;">Assigned projects appear here once a proposal or service request is accepted.</p></div>
             {% endfor %}
         </section>
 
         {% else %}
-        <section class="flk-stack workspace-section">
+        <section class="stack-list workspace-section">
             <h2 id="your-projects">Your projects</h2>
             {% for project in projects %}
-            <article class="flk-card flk-stack">
-                <div class="flk-service-foot" style="margin-top: 0; padding-top: 0; border-top: 0;">
+            <article class="box stack-list">
+                <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
-                        <h3 style="margin: 0;"><a class="flk-freelancer" href="{{ url_for('project_detail', project_id=project.ProjectID) }}">{{ project.Title or project.ProjectTitle }}</a></h3>
-                        <p class="flk-muted" style="margin: 0.25rem 0 0;">
+                        <h3 style="margin: 0;"><a class="user-link" href="{{ url_for('project_detail', project_id=project.ProjectID) }}">{{ project.Title or project.ProjectTitle }}</a></h3>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">
                             {{ project.ProjectType }} · {{ project.CategoryName }} ·
                             {% if project.AssignmentID %}
                                 Builder: {{ project.FreelancerName }} ·
@@ -194,37 +194,37 @@
                             {% endif %}
                         </p>
                     </div>
-                    <span class="flk-status-pill">{{ "In Progress" if project.ProjectStatus == "InProgress" else project.ProjectStatus }}</span>
+                    <span class="status-badge">{{ "In Progress" if project.ProjectStatus == "InProgress" else project.ProjectStatus }}</span>
                 </div>
             </article>
             {% else %}
-            <div class="flk-card"><p class="flk-muted" style="margin: 0;">You have no projects yet. Post a brief or request a service package to begin.</p></div>
+            <div class="box"><p class="muted-text" style="margin: 0;">You have no projects yet. Post a brief or request a service package to begin.</p></div>
             {% endfor %}
         </section>
 
-        <section class="flk-stack workspace-section">
+        <section class="stack-list workspace-section">
             <h2 id="service-requests">Your service requests</h2>
             {% for item in requests %}
-            <article class="flk-card flk-stack">
-                <div class="flk-service-foot" style="margin-top: 0; padding-top: 0; border-top: 0;">
+            <article class="box stack-list">
+                <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
-                        <h3 style="margin: 0;"><a class="flk-freelancer" href="{{ url_for('service_detail', service_id=item.ServiceID) }}">{{ item.ServiceTitle }}</a></h3>
-                        <p class="flk-muted" style="margin: 0.25rem 0 0;">Builder: {{ item.FreelancerName }} · USD {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
+                        <h3 style="margin: 0;"><a class="user-link" href="{{ url_for('service_detail', service_id=item.ServiceID) }}">{{ item.ServiceTitle }}</a></h3>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">Builder: {{ item.FreelancerName }} · USD {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
                     </div>
-                    <span class="flk-status-pill">{{ item.Status }}</span>
+                    <span class="status-badge">{{ item.Status }}</span>
                 </div>
-                <p class="flk-preserve-lines" style="margin: 0;">{{ item.Requirements }}</p>
+                <p class="pre-lines" style="margin: 0;">{{ item.Requirements }}</p>
                 {% if item.Status == 'Pending' %}
                 <form method="post" action="{{ url_for('cancel_request', request_id=item.RequestID) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="flk-btn flk-btn-ghost">Cancel request</button>
+                    <button type="submit" class="btn btn-outline">Cancel request</button>
                 </form>
                 {% elif item.ProjectID %}
-                <div><a class="flk-text-link" href="{{ url_for('project_detail', project_id=item.ProjectID) }}">Open project workspace</a></div>
+                <div><a class="text-link" href="{{ url_for('project_detail', project_id=item.ProjectID) }}">Open project workspace</a></div>
                 {% endif %}
             </article>
             {% else %}
-            <div class="flk-card"><p class="flk-muted" style="margin: 0;">You have not sent any service requests yet.</p></div>
+            <div class="box"><p class="muted-text" style="margin: 0;">You have not sent any service requests yet.</p></div>
             {% endfor %}
         </section>
         {% endif %}

@@ -1,5 +1,3 @@
--- AI Projects and Services Freelancing Platform
--- PUSL2019 - Information Management & Retrieval
 -- Database creation and table definitions
 -- Requires SQL Server 2017 or later
 -- Target: SQL Server 2025 Express

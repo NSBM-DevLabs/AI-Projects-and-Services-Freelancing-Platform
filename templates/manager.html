@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Manager Reports - freelancer.lk{% endblock %}
-{% block body_class %} flk-page{% endblock %}
+{% block body_class %} inner-page{% endblock %}
 {% block content %}
-<section class="flk-page-hero flk-page-hero-compact" aria-labelledby="manager-title">
-    <div class="flk-page-hero-inner">
+<section class="page-header page-header-small" aria-labelledby="manager-title">
+    <div class="page-header-inner">
         <h1 id="manager-title">Manager analytics &amp; reports</h1>
-        <p class="flk-page-lead">Track marketplace activity and simulated payments.</p>
+        <p class="page-subtitle">Track marketplace activity and simulated payments.</p>
     </div>
 </section>
 
@@ -18,45 +18,45 @@
 
     <div class="dashboard-content">
         {% if analytics %}
-        <section class="flk-stats-row">
-            <article class="flk-stat-card">
-                <p class="flk-stat-label">Active users</p>
-                <p class="flk-stat-val">{{ analytics.ActiveUsers }} / {{ analytics.TotalUsers }}</p>
+        <section class="stats-grid">
+            <article class="stat-box">
+                <p class="stat-title">Active users</p>
+                <p class="stat-number">{{ analytics.ActiveUsers }} / {{ analytics.TotalUsers }}</p>
             </article>
-            <article class="flk-stat-card">
-                <p class="flk-stat-label">Active services</p>
-                <p class="flk-stat-val">{{ analytics.ActiveServices }} / {{ analytics.TotalServices }}</p>
+            <article class="stat-box">
+                <p class="stat-title">Active services</p>
+                <p class="stat-number">{{ analytics.ActiveServices }} / {{ analytics.TotalServices }}</p>
             </article>
-            <article class="flk-stat-card">
-                <p class="flk-stat-label">Projects (Completed / Total)</p>
-                <p class="flk-stat-val">{{ analytics.CompletedProjects }} / {{ analytics.TotalProjects }}</p>
+            <article class="stat-box">
+                <p class="stat-title">Projects (Completed / Total)</p>
+                <p class="stat-number">{{ analytics.CompletedProjects }} / {{ analytics.TotalProjects }}</p>
             </article>
-            <article class="flk-stat-card">
-                <p class="flk-stat-label">Total paid volume</p>
-                <p class="flk-stat-val">USD {{ "%.2f"|format(analytics.TotalPaid) }}</p>
+            <article class="stat-box">
+                <p class="stat-title">Total paid volume</p>
+                <p class="stat-number">USD {{ "%.2f"|format(analytics.TotalPaid) }}</p>
             </article>
-            <article class="flk-stat-card">
-                <p class="flk-stat-label">Platform revenue (10%)</p>
-                <p class="flk-stat-val">USD {{ "%.2f"|format(analytics.PlatformRevenue) }}</p>
+            <article class="stat-box">
+                <p class="stat-title">Platform revenue (10%)</p>
+                <p class="stat-number">USD {{ "%.2f"|format(analytics.PlatformRevenue) }}</p>
             </article>
-            <article class="flk-stat-card">
-                <p class="flk-stat-label">Outstanding balance</p>
-                <p class="flk-stat-val">USD {{ "%.2f"|format(analytics.OutstandingBalance) }}</p>
+            <article class="stat-box">
+                <p class="stat-title">Outstanding balance</p>
+                <p class="stat-number">USD {{ "%.2f"|format(analytics.OutstandingBalance) }}</p>
             </article>
-            <article class="flk-stat-card">
-                <p class="flk-stat-label">Refunded volume</p>
-                <p class="flk-stat-val">USD {{ "%.2f"|format(analytics.RefundedAmount) }}</p>
+            <article class="stat-box">
+                <p class="stat-title">Refunded volume</p>
+                <p class="stat-number">USD {{ "%.2f"|format(analytics.RefundedAmount) }}</p>
             </article>
-            <article class="flk-stat-card">
-                <p class="flk-stat-label">Unresolved disputes</p>
-                <p class="flk-stat-val">{{ analytics.UnresolvedDisputes }} / {{ analytics.TotalDisputes }}</p>
+            <article class="stat-box">
+                <p class="stat-title">Unresolved disputes</p>
+                <p class="stat-number">{{ analytics.UnresolvedDisputes }} / {{ analytics.TotalDisputes }}</p>
             </article>
         </section>
         {% endif %}
 
-        <section class="flk-card flk-stack">
+        <section class="box stack-list">
             <h2 id="freelancers">Builders</h2>
-            <div class="flk-table-wrap records-wrap">
+            <div class="table-box records-wrap">
                 <table class="records-table" role="table">
                     <thead role="rowgroup">
                         <tr role="row">
@@ -72,7 +72,7 @@
                     <tbody role="rowgroup">
                         {% for f in freelancer_summaries %}
                         <tr role="row">
-                            <td role="cell"><a class="flk-freelancer" href="{{ url_for('public_profile', freelancer_id=f.FreelancerID) }}">{{ f.FreelancerName }}</a></td>
+                            <td role="cell"><a class="user-link" href="{{ url_for('public_profile', freelancer_id=f.FreelancerID) }}">{{ f.FreelancerName }}</a></td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Services</span>{{ f.ActiveServices }} / {{ f.TotalServices }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Proposals</span>{{ f.AcceptedProposals }} / {{ f.TotalProposals }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Completed</span>{{ f.CompletedProjects }} / {{ f.TotalProjects }}</td>
@@ -89,9 +89,9 @@
             {% endwith %}
         </section>
 
-        <section class="flk-card flk-stack">
+        <section class="box stack-list">
             <h2 id="clients">Clients</h2>
-            <div class="flk-table-wrap records-wrap">
+            <div class="table-box records-wrap">
                 <table class="records-table" role="table">
                     <thead role="rowgroup">
                         <tr role="row">
@@ -124,9 +124,9 @@
             {% endwith %}
         </section>
 
-        <section class="flk-card flk-stack">
+        <section class="box stack-list">
             <h2 id="financials">Project financials</h2>
-            <div class="flk-table-wrap records-wrap">
+            <div class="table-box records-wrap">
                 <table class="records-table" role="table">
                     <thead role="rowgroup">
                         <tr role="row">
@@ -142,9 +142,9 @@
                     <tbody role="rowgroup">
                         {% for p in project_payments %}
                         <tr role="row">
-                            <td role="cell"><a class="flk-freelancer" href="{{ url_for('project_detail', project_id=p.ProjectID) }}">{{ p.ProjectTitle }}</a></td>
+                            <td role="cell"><a class="user-link" href="{{ url_for('project_detail', project_id=p.ProjectID) }}">{{ p.ProjectTitle }}</a></td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Type</span>{{ p.ProjectType }}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="flk-status-pill">{{ p.ProjectStatus }}</span></td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="status-badge">{{ p.ProjectStatus }}</span></td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Agreed</span>{% if p.AgreedAmount is not none %}USD {{ "%.2f"|format(p.AgreedAmount) }}{% else %}-{% endif %}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Paid</span>{% if p.TotalPaid is not none %}USD {{ "%.2f"|format(p.TotalPaid) }}{% else %}-{% endif %}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Commission</span>{% if p.PlatformCommission is not none %}USD {{ "%.2f"|format(p.PlatformCommission) }}{% else %}-{% endif %}</td>

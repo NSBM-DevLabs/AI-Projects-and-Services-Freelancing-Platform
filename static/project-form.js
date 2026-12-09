@@ -1,65 +1,75 @@
-const projectForm = document.querySelector("[data-project-form]");
+// Dynamic rows for project requirements and skills
+var form = document.querySelector("[data-project-form]");
 
-if (projectForm) {
-    const editableFields = "input:not([type='checkbox']), select, textarea";
+if (form) {
+    function setupRows(sectionSel, rowSel, addSel, removeSel, checkSel) {
+        var section = form.querySelector(sectionSel);
+        if (!section) return;
 
-    function setupRepeater(sectionSelector, rowSelector, addSelector, removeSelector, valueSelector = editableFields) {
-        const section = projectForm.querySelector(sectionSelector);
-        if (!section) {
-            return;
+        var rows = section.querySelectorAll(rowSel);
+        var addBtn = section.querySelector(addSel);
+        if (rows.length === 0 || !addBtn) return;
+
+        function updateAddButton() {
+            var allVisible = true;
+            for (var i = 0; i < rows.length; i++) {
+                if (rows[i].hidden) {
+                    allVisible = false;
+                    break;
+                }
+            }
+            addBtn.hidden = allVisible;
         }
-        const rows = [...section.querySelectorAll(rowSelector)];
-        const addButton = section.querySelector(addSelector);
-        if (!rows.length || !addButton) {
-            return;
-        }
 
-        function refresh() {
-            addButton.hidden = rows.every((row) => !row.hidden);
-        }
+        for (var i = 1; i < rows.length; i++) {
+            var row = rows[i];
+            var inputs = row.querySelectorAll(checkSel);
+            var hasText = false;
+            for (var j = 0; j < inputs.length; j++) {
+                if (inputs[j].value.trim() !== "") {
+                    hasText = true;
+                    break;
+                }
+            }
+            row.hidden = !hasText;
 
-        for (let i = 1; i < rows.length; i += 1) {
-            const row = rows[i];
-            const fields = row.querySelectorAll(editableFields);
-            const hasValue = [...row.querySelectorAll(valueSelector)].some((field) => field.value.trim() !== "");
-            row.hidden = !hasValue;
-
-            const removeBtn = row.querySelector(removeSelector);
+            var removeBtn = row.querySelector(removeSel);
             if (removeBtn) {
                 removeBtn.hidden = false;
-                removeBtn.addEventListener("click", () => {
-                    for (const field of fields) {
-                        if (field.tagName === "SELECT") {
-                            field.selectedIndex = 0;
+                removeBtn.addEventListener("click", function (e) {
+                    var currentRow = e.target.closest(rowSel);
+                    var allFields = currentRow.querySelectorAll("input:not([type='checkbox']), select, textarea");
+                    for (var k = 0; k < allFields.length; k++) {
+                        if (allFields[k].tagName === "SELECT") {
+                            allFields[k].selectedIndex = 0;
                         } else {
-                            field.value = "";
+                            allFields[k].value = "";
                         }
                     }
-                    for (const checkbox of row.querySelectorAll("input[type='checkbox']")) {
-                        checkbox.checked = checkbox.defaultChecked;
+                    var checks = currentRow.querySelectorAll("input[type='checkbox']");
+                    for (var c = 0; c < checks.length; c++) {
+                        checks[c].checked = checks[c].defaultChecked;
                     }
-                    row.hidden = true;
-                    refresh();
-                    addButton.focus();
+                    currentRow.hidden = true;
+                    updateAddButton();
                 });
             }
         }
 
-        addButton.hidden = false;
-        addButton.addEventListener("click", () => {
-            const nextRow = rows.find((row) => row.hidden);
-            if (nextRow) {
-                nextRow.hidden = false;
-                const firstInput = nextRow.querySelector("input, select, textarea");
-                if (firstInput) {
-                    firstInput.focus();
+        addBtn.hidden = false;
+        addBtn.addEventListener("click", function () {
+            for (var i = 0; i < rows.length; i++) {
+                if (rows[i].hidden) {
+                    rows[i].hidden = false;
+                    break;
                 }
             }
-            refresh();
+            updateAddButton();
         });
-        refresh();
+
+        updateAddButton();
     }
 
-    setupRepeater("[data-requirements]", "[data-req-row]", "[data-add-req]", "[data-remove-req]");
-    setupRepeater("[data-skills]", "[data-skill-row]", "[data-add-skill]", "[data-remove-skill]", "select[name='skill_id']");
+    setupRows("[data-requirements]", "[data-req-row]", "[data-add-req]", "[data-remove-req]", "input:not([type='checkbox']), textarea");
+    setupRows("[data-skills]", "[data-skill-row]", "[data-add-skill]", "[data-remove-skill]", "select[name='skill_id']");
 }
