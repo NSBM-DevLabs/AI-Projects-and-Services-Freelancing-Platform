@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ project.Title }} · freelancer.lk{% endblock %}
+{% block title %}{{ project.Title }} - freelancer.lk{% endblock %}
 {% block body_class %} flk-page{% endblock %}
 {% block content %}
 <section class="flk-page-hero flk-page-hero-compact" aria-labelledby="project-detail-title">
@@ -221,7 +221,7 @@
                         <td>
                             {% if m.SkillMatchPercent is not none %}{{ "%.0f"|format(m.SkillMatchPercent) }}% ({{ m.MatchedSkills }}/{{ m.TotalSkills }}){% else %}Eligible{% endif %}
                         </td>
-                        <td>{% if m.AverageRating is not none %}★ {{ "%.2f"|format(m.AverageRating) }}{% else %}—{% endif %}</td>
+                        <td>{% if m.AverageRating is not none %}★ {{ "%.2f"|format(m.AverageRating) }}{% else %}-{% endif %}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -257,7 +257,7 @@
         {% if is_owner_client and project.AssignmentStatus == 'Active' and payment_summary and payment_summary.OutstandingBalance > 0 %}
         <form method="post" action="{{ url_for('record_payment', assignment_id=project.AssignmentID) }}" class="flk-card flk-form-stack">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <h3>Record simulated payment (demo only — no real money)</h3>
+            <h3>Record payment</h3>
             <div class="flk-split-fields">
                 <div class="flk-field">
                     <label for="amount">Amount (USD)</label>
@@ -318,13 +318,13 @@
         <form method="post" action="{{ url_for('submit_review', assignment_id=project.AssignmentID) }}" class="flk-form-stack">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="flk-field">
-                <label for="rating">Rating (1–5)</label>
+                <label for="rating">Rating (1-5)</label>
                 <select class="flk-select" id="rating" name="rating" required>
-                    <option value="5">5 — Excellent</option>
-                    <option value="4">4 — Good</option>
-                    <option value="3">3 — Satisfactory</option>
-                    <option value="2">2 — Needs improvement</option>
-                    <option value="1">1 — Poor</option>
+                    <option value="5">5 - Excellent</option>
+                    <option value="4">4 - Good</option>
+                    <option value="3">3 - Satisfactory</option>
+                    <option value="2">2 - Needs improvement</option>
+                    <option value="1">1 - Poor</option>
                 </select>
             </div>
             <div class="flk-field">
@@ -399,7 +399,7 @@
                 <tbody>
                     {% for h in history %}
                     <tr>
-                        <td>{{ h.PreviousStatus or "—" }}</td>
+                        <td>{{ h.PreviousStatus or "-" }}</td>
                         <td><strong>{{ h.NewStatus }}</strong></td>
                         <td>{{ h.ChangedByName or "System" }}</td>
                         <td>{{ h.ChangedAt.strftime('%Y-%m-%d %H:%M:%S') }}</td>

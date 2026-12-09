@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Administrator Panel · freelancer.lk{% endblock %}
+{% block title %}Administrator Panel - freelancer.lk{% endblock %}
 {% block body_class %} flk-page{% endblock %}
 {% block content %}
 <section class="flk-page-hero flk-page-hero-compact" aria-labelledby="admin-title">
@@ -26,7 +26,7 @@
             <article class="flk-card flk-stack">
                 <div class="flk-service-foot" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
-                        <a class="flk-freelancer" href="{{ url_for('project_detail', project_id=d.ProjectID) }}">{{ d.ProjectTitle }}</a> — {{ d.Subject }}
+                        <a class="flk-freelancer" href="{{ url_for('project_detail', project_id=d.ProjectID) }}">{{ d.ProjectTitle }}</a> - {{ d.Subject }}
                         <br><span class="flk-muted">Raised by {{ d.RaisedByName }}</span>
                     </div>
                     <span class="flk-status-pill">{{ d.Status }}</span>

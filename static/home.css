@@ -1,10 +1,5 @@
 /* freelancer.lk shared styles */
 
-/* ==========================================================================
-   freelancer.lk — Shared Theme (Home + Migrated Pages via body.flk-page)
-   Palette: #78BAEE (light blue), #00B58B (green), #EC772C (orange), #F65565 (red)
-   ========================================================================== */
-
 body.home,
 body.flk-page {
     --flk-bg: #ffffff;
@@ -534,7 +529,7 @@ body.flk-page .flk-card-cta {
     margin-top: 0.25rem;
 }
 
-/* Action pill buttons — borderless, 50% pill curve, high-contrast ink */
+/* Action buttons */
 body.home .flk-btn,
 body.flk-page .flk-btn {
     display: inline-flex;
@@ -764,9 +759,7 @@ body.home .flk-footer-nav a:hover {
     }
 }
 
-/* ==========================================================================
-   Shared Inner-Page, Auth, Forms, Cards, Tables & Flash Styles (body.flk-page)
-   ========================================================================== */
+/* Inner pages, auth, forms, cards, tables and flashes */
 
 body.flk-page .flk-page-hero-compact {
     padding: clamp(2rem, 4.5vw, 3rem) 1.25rem clamp(1.25rem, 3vw, 1.75rem);
