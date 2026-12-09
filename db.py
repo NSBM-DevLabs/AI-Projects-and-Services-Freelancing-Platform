@@ -50,7 +50,7 @@ def build_connection_string():
     server = os.getenv("DB_SERVER", r".\SQLEXPRESS").strip()
     database = os.getenv("DB_NAME", "AIFreelanceDB").strip()
     driver = os.getenv("DB_DRIVER", "ODBC Driver 18 for SQL Server").strip()
-    trust_cert = os.getenv("DB_TRUST_CERTIFICATE", "no").strip().lower()
+    trust_cert = os.getenv("DB_TRUST_CERTIFICATE", "yes").strip().lower()
     if trust_cert not in ("yes", "no"):
         raise RuntimeError("DB_TRUST_CERTIFICATE must be 'yes' or 'no'.")
 
