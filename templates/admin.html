@@ -1,8 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Administrator Panel · AI Projects and Services{% endblock %}
+{% block title %}Administrator Panel · freelancer.lk{% endblock %}
+{% block body_class %} flk-page{% endblock %}
 {% block content %}
+<section class="flk-page-hero flk-page-hero-compact" aria-labelledby="admin-title">
+    <div class="flk-page-hero-inner">
+        <h1 id="admin-title">Administrator operations</h1>
+        <p class="flk-page-lead">Moderate accounts, manage categories and skills, resolve disputes, and process refunds.</p>
+    </div>
+</section>
+
 <div class="dashboard-layout">
-    <nav class="uk-card panel dashboard-nav" aria-label="Report sections">
+    <nav class="dashboard-nav" aria-label="Admin sections">
         <a href="#disputes">Disputes</a>
         <a href="#refunds">Refunds</a>
         <a href="#users">User accounts</a>
@@ -10,254 +18,256 @@
         <a href="#skills">Skills</a>
         <a href="#moderation">Services</a>
     </nav>
-    <div class="stack dashboard-content">
-    <header class="page-heading marketplace-heading">
-        <h1>Administrator operations</h1>
-        <p class="muted">Moderate accounts, manage AI categories and skills, resolve disputes, and process refunds.</p>
-    </header>
 
-    <section class="uk-card panel stack">
-        <h2 id="disputes">Disputes</h2>
-        {% for d in disputes %}
-        <article class="uk-card panel stack">
-            <div class="gig-card-meta">
-                <div>
-                    <strong><a href="{{ url_for('project_detail', project_id=d.ProjectID) }}">{{ d.ProjectTitle }}</a></strong> — {{ d.Subject }}
-                    <br><span class="muted">Raised by {{ d.RaisedByName }}</span>
+    <div class="dashboard-content">
+        <section class="flk-card flk-stack">
+            <h2 id="disputes">Disputes</h2>
+            {% for d in disputes %}
+            <article class="flk-card flk-stack">
+                <div class="flk-service-foot" style="margin-top: 0; padding-top: 0; border-top: 0;">
+                    <div>
+                        <a class="flk-freelancer" href="{{ url_for('project_detail', project_id=d.ProjectID) }}">{{ d.ProjectTitle }}</a> — {{ d.Subject }}
+                        <br><span class="flk-muted">Raised by {{ d.RaisedByName }}</span>
+                    </div>
+                    <span class="flk-status-pill">{{ d.Status }}</span>
                 </div>
-                <span class="uk-label badge">{{ d.Status }}</span>
+                <p class="flk-preserve-lines" style="margin: 0;">{{ d.Description }}</p>
+                {% if d.ResolutionNotes %}
+                <p style="margin: 0;"><strong>Resolution notes:</strong> {{ d.ResolutionNotes }}</p>
+                {% endif %}
+                {% if d.Status in ('Open', 'UnderReview') %}
+                <form method="post" action="{{ url_for('admin_update_dispute', dispute_id=d.DisputeID) }}" class="flk-form-stack">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="flk-split-fields">
+                        <div class="flk-field">
+                            <label for="disp-status-{{ d.DisputeID }}">Status</label>
+                            <select class="flk-select" id="disp-status-{{ d.DisputeID }}" name="status">
+                                {% for st in dispute_statuses %}
+                                <option value="{{ st }}" {% if d.Status == st %}selected{% endif %}>{{ st }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="flk-field">
+                            <label for="disp-notes-{{ d.DisputeID }}">Resolution notes (required to Resolve/Reject)</label>
+                            <input class="flk-input" id="disp-notes-{{ d.DisputeID }}" name="resolution_notes" maxlength="2000" value="{{ d.ResolutionNotes or '' }}">
+                        </div>
+                    </div>
+                    <div class="flk-form-actions" style="margin-top: 0;">
+                        <button type="submit" class="flk-btn flk-btn-blue">Update dispute</button>
+                    </div>
+                </form>
+                {% endif %}
+            </article>
+            {% else %}
+            <p class="flk-muted" style="margin: 0;">No disputes recorded.</p>
+            {% endfor %}
+            {% with pagination=disputes_pagination, endpoint='admin_dashboard', limit_param='disputes_limit', offset_param='disputes_offset', label='Disputes' %}
+            {% include "_pagination.html" %}
+            {% endwith %}
+        </section>
+
+        <section class="flk-card flk-stack">
+            <h2 id="refunds">Refundable simulated payments (active assignments)</h2>
+            {% if refundable_payments %}
+            <div class="flk-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Project</th>
+                            <th>Client</th>
+                            <th>Reference</th>
+                            <th>Amount</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for py in refundable_payments %}
+                        <tr>
+                            <td><a class="flk-freelancer" href="{{ url_for('project_detail', project_id=py.ProjectID) }}">{{ py.ProjectTitle }}</a></td>
+                            <td>{{ py.ClientName }}</td>
+                            <td>{{ py.TransactionReference }}</td>
+                            <td>USD {{ "%.2f"|format(py.Amount) }}</td>
+                            <td>
+                                <form method="post" action="{{ url_for('admin_refund_payment', payment_id=py.PaymentID) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="flk-btn flk-btn-red">Refund payment</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
-            <p class="preserve-lines">{{ d.Description }}</p>
-            {% if d.ResolutionNotes %}
-            <p><strong>Resolution notes:</strong> {{ d.ResolutionNotes }}</p>
+            {% else %}
+            <p class="flk-muted" style="margin: 0;">No active refundable payments right now.</p>
             {% endif %}
-            {% if d.Status in ('Open', 'UnderReview') %}
-            <form method="post" action="{{ url_for('admin_update_dispute', dispute_id=d.DisputeID) }}" class="stack">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="split-fields">
-                    <div class="field">
-                        <label for="disp-status-{{ d.DisputeID }}">Status</label>
-                        <select class="uk-select" id="disp-status-{{ d.DisputeID }}" name="status">
-                            {% for st in dispute_statuses %}
-                            <option value="{{ st }}" {% if d.Status == st %}selected{% endif %}>{{ st }}</option>
+            {% with pagination=refundable_payments_pagination, endpoint='admin_dashboard', limit_param='refundable_payments_limit', offset_param='refundable_payments_offset', label='Refundable payments' %}
+            {% include "_pagination.html" %}
+            {% endwith %}
+        </section>
+
+        <section class="flk-card flk-stack">
+            <h2 id="users">User accounts</h2>
+            <div class="flk-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Moderate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in users %}
+                        <tr>
+                            <td>{{ u.FullName }}</td>
+                            <td>{{ u.Email }}</td>
+                            <td>{{ u.RoleName }}</td>
+                            <td><span class="flk-status-pill">{{ u.Status }}</span></td>
+                            <td>
+                                {% if u.UserID != current_user.UserID %}
+                                <form method="post" action="{{ url_for('admin_update_user_status', user_id=u.UserID) }}" class="flk-form-actions" style="margin-top: 0;">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <select class="flk-select" style="width: auto; min-width: 8rem;" name="status" aria-label="Status for {{ u.Email }}">
+                                        {% for st in user_statuses %}
+                                        <option value="{{ st }}" {% if u.Status == st %}selected{% endif %}>{{ st }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="flk-btn flk-btn-ghost">Save</button>
+                                </form>
+                                {% else %}
+                                <span class="flk-muted">Current account</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% with pagination=users_pagination, endpoint='admin_dashboard', limit_param='users_limit', offset_param='users_offset', label='Users' %}
+            {% include "_pagination.html" %}
+            {% endwith %}
+        </section>
+
+        <section class="flk-two-col">
+            <article class="flk-card flk-stack">
+                <h2 id="categories">Categories</h2>
+                <form method="post" action="{{ url_for('admin_create_category') }}" class="flk-form-stack">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="flk-field">
+                        <label for="category_name">New category name</label>
+                        <input class="flk-input" id="category_name" name="category_name" maxlength="100" required>
+                    </div>
+                    <div class="flk-field">
+                        <label for="cat_desc">Description (optional)</label>
+                        <input class="flk-input" id="cat_desc" name="description" maxlength="500">
+                    </div>
+                    <div class="flk-form-actions" style="margin-top: 0;">
+                        <button type="submit" class="flk-btn flk-btn-green">Add category</button>
+                    </div>
+                </form>
+                <div class="flk-stack">
+                    {% for cat in categories %}
+                    <div class="flk-service-foot" style="margin-top: 0; padding-top: 0.65rem;">
+                        <span>{{ cat.CategoryName }}</span>
+                        <form method="post" action="{{ url_for('admin_toggle_category', category_id=cat.CategoryID) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="flk-btn flk-btn-ghost" name="is_active" value="{{ '0' if cat.IsActive else '1' }}">
+                                {{ "Deactivate" if cat.IsActive else "Activate" }}
+                            </button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% with pagination=categories_pagination, endpoint='admin_dashboard', limit_param='categories_limit', offset_param='categories_offset', label='Categories' %}
+                {% include "_pagination.html" %}
+                {% endwith %}
+            </article>
+
+            <article class="flk-card flk-stack">
+                <h2 id="skills">Skills</h2>
+                <form method="post" action="{{ url_for('admin_create_skill') }}" class="flk-form-stack">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="flk-field">
+                        <label for="skill_cat">Category</label>
+                        <select class="flk-select" id="skill_cat" name="category_id" required>
+                            {% for cat in category_options %}
+                            <option value="{{ cat.CategoryID }}">{{ cat.CategoryName }}</option>
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="field">
-                        <label for="disp-notes-{{ d.DisputeID }}">Resolution notes (required to Resolve/Reject)</label>
-                        <input class="uk-input" id="disp-notes-{{ d.DisputeID }}" name="resolution_notes" maxlength="2000" value="{{ d.ResolutionNotes or '' }}">
+                    <div class="flk-field">
+                        <label for="skill_name">New skill name</label>
+                        <input class="flk-input" id="skill_name" name="skill_name" maxlength="100" required>
                     </div>
-                </div>
-                <div><button type="submit" class="uk-btn uk-btn-primary">Update dispute</button></div>
-            </form>
-            {% endif %}
-        </article>
-        {% else %}
-        <p class="muted">No disputes recorded.</p>
-        {% endfor %}
-        {% with pagination=disputes_pagination, endpoint='admin_dashboard', limit_param='disputes_limit', offset_param='disputes_offset', label='Disputes' %}
-        {% include "_pagination.html" %}
-        {% endwith %}
-    </section>
-
-    <section class="uk-card panel stack">
-        <h2 id="refunds">Refundable simulated payments (active assignments)</h2>
-        {% if refundable_payments %}
-        <div class="table-wrap">
-            <table class="uk-table uk-table-divider">
-                <thead>
-                    <tr>
-                        <th>Project</th>
-                        <th>Client</th>
-                        <th>Reference</th>
-                        <th>Amount</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for py in refundable_payments %}
-                    <tr>
-                        <td><a href="{{ url_for('project_detail', project_id=py.ProjectID) }}">{{ py.ProjectTitle }}</a></td>
-                        <td>{{ py.ClientName }}</td>
-                        <td>{{ py.TransactionReference }}</td>
-                        <td>USD {{ "%.2f"|format(py.Amount) }}</td>
-                        <td>
-                            <form method="post" action="{{ url_for('admin_refund_payment', payment_id=py.PaymentID) }}">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="uk-btn uk-btn-default">Refund payment</button>
-                            </form>
-                        </td>
-                    </tr>
+                    <div class="flk-field">
+                        <label for="skill_desc">Description (optional)</label>
+                        <input class="flk-input" id="skill_desc" name="description" maxlength="500">
+                    </div>
+                    <div class="flk-form-actions" style="margin-top: 0;">
+                        <button type="submit" class="flk-btn flk-btn-blue">Add skill</button>
+                    </div>
+                </form>
+                <div class="flk-stack">
+                    {% for sk in skills %}
+                    <div class="flk-service-foot" style="margin-top: 0; padding-top: 0.65rem;">
+                        <span>{{ sk.SkillName }} <span class="flk-muted">({{ sk.CategoryName }})</span></span>
+                        <form method="post" action="{{ url_for('admin_toggle_skill', skill_id=sk.SkillID) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="flk-btn flk-btn-ghost" name="is_active" value="{{ '0' if sk.IsActive else '1' }}">
+                                {{ "Deactivate" if sk.IsActive else "Activate" }}
+                            </button>
+                        </form>
+                    </div>
                     {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <p class="muted">No active refundable payments right now.</p>
-        {% endif %}
-        {% with pagination=refundable_payments_pagination, endpoint='admin_dashboard', limit_param='refundable_payments_limit', offset_param='refundable_payments_offset', label='Refundable payments' %}
-        {% include "_pagination.html" %}
-        {% endwith %}
-    </section>
-
-    <section class="uk-card panel stack">
-        <h2 id="users">User accounts</h2>
-        <div class="table-wrap">
-            <table class="uk-table uk-table-divider">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Status</th>
-                        <th>Moderate</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for u in users %}
-                    <tr>
-                        <td>{{ u.FullName }}</td>
-                        <td>{{ u.Email }}</td>
-                        <td>{{ u.RoleName }}</td>
-                        <td><span class="uk-label badge">{{ u.Status }}</span></td>
-                        <td>
-                            {% if u.UserID != current_user.UserID %}
-                            <form method="post" action="{{ url_for('admin_update_user_status', user_id=u.UserID) }}" class="inline-form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <select class="uk-select" name="status" aria-label="Status for {{ u.Email }}">
-                                    {% for st in user_statuses %}
-                                    <option value="{{ st }}" {% if u.Status == st %}selected{% endif %}>{{ st }}</option>
-                                    {% endfor %}
-                                </select>
-                                <button type="submit" class="uk-btn uk-btn-default">Save</button>
-                            </form>
-                            {% else %}
-                            <span class="muted">Current account</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% with pagination=users_pagination, endpoint='admin_dashboard', limit_param='users_limit', offset_param='users_offset', label='Users' %}
-        {% include "_pagination.html" %}
-        {% endwith %}
-    </section>
-
-    <section class="grid">
-        <article class="uk-card panel stack">
-            <h2 id="categories">AI categories</h2>
-            <form method="post" action="{{ url_for('admin_create_category') }}" class="stack">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="field">
-                    <label for="category_name">New category name</label>
-                    <input class="uk-input" id="category_name" name="category_name" maxlength="100" required>
                 </div>
-                <div class="field">
-                    <label for="cat_desc">Description (optional)</label>
-                    <input class="uk-input" id="cat_desc" name="description" maxlength="500">
-                </div>
-                <div><button type="submit" class="uk-btn uk-btn-primary">Add category</button></div>
-            </form>
-            <div class="stack">
-                {% for cat in categories %}
-                <div class="gig-card-meta">
-                    <span>{{ cat.CategoryName }}</span>
-                    <form method="post" action="{{ url_for('admin_toggle_category', category_id=cat.CategoryID) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="uk-btn uk-btn-default" name="is_active" value="{{ '0' if cat.IsActive else '1' }}">
-                            {{ "Deactivate" if cat.IsActive else "Activate" }}
-                        </button>
-                    </form>
-                </div>
-                {% endfor %}
-            </div>
-            {% with pagination=categories_pagination, endpoint='admin_dashboard', limit_param='categories_limit', offset_param='categories_offset', label='Categories' %}
-            {% include "_pagination.html" %}
-            {% endwith %}
-        </article>
+                {% with pagination=skills_pagination, endpoint='admin_dashboard', limit_param='skills_limit', offset_param='skills_offset', label='Skills' %}
+                {% include "_pagination.html" %}
+                {% endwith %}
+            </article>
+        </section>
 
-        <article class="uk-card panel stack">
-            <h2 id="skills">AI skills</h2>
-            <form method="post" action="{{ url_for('admin_create_skill') }}" class="stack">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="field">
-                    <label for="skill_cat">Category</label>
-                    <select class="uk-select" id="skill_cat" name="category_id" required>
-                        {% for cat in category_options %}
-                        <option value="{{ cat.CategoryID }}">{{ cat.CategoryName }}</option>
+        <section class="flk-card flk-stack">
+            <h2 id="moderation">Services moderation</h2>
+            <div class="flk-table-wrap records-wrap">
+                <table class="records-table" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">Service</th>
+                            <th scope="col" role="columnheader">Builder</th>
+                            <th scope="col" role="columnheader">Price</th>
+                            <th scope="col" role="columnheader">Status</th>
+                            <th scope="col" role="columnheader">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                        {% for svc in services %}
+                        <tr role="row">
+                            <td role="cell"><a class="flk-freelancer" href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Builder</span>{{ svc.FreelancerName }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Price</span>USD {{ "%.2f"|format(svc.Price) }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="flk-status-pill">{{ svc.Status }}</span></td>
+                            <td class="record-action-cell" role="cell">
+                                <form method="post" action="{{ url_for('admin_toggle_service', service_id=svc.ServiceID) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    {% if svc.Status == 'Active' %}
+                                    <button type="submit" class="flk-btn flk-btn-ghost" name="status" value="Inactive">Deactivate</button>
+                                    {% else %}
+                                    <button type="submit" class="flk-btn flk-btn-green" name="status" value="Active">Activate</button>
+                                    {% endif %}
+                                </form>
+                            </td>
+                        </tr>
                         {% endfor %}
-                    </select>
-                </div>
-                <div class="field">
-                    <label for="skill_name">New skill name</label>
-                    <input class="uk-input" id="skill_name" name="skill_name" maxlength="100" required>
-                </div>
-                <div class="field">
-                    <label for="skill_desc">Description (optional)</label>
-                    <input class="uk-input" id="skill_desc" name="description" maxlength="500">
-                </div>
-                <div><button type="submit" class="uk-btn uk-btn-primary">Add skill</button></div>
-            </form>
-            <div class="stack">
-                {% for sk in skills %}
-                <div class="gig-card-meta">
-                    <span>{{ sk.SkillName }} <span class="muted">({{ sk.CategoryName }})</span></span>
-                    <form method="post" action="{{ url_for('admin_toggle_skill', skill_id=sk.SkillID) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="uk-btn uk-btn-default" name="is_active" value="{{ '0' if sk.IsActive else '1' }}">
-                            {{ "Deactivate" if sk.IsActive else "Activate" }}
-                        </button>
-                    </form>
-                </div>
-                {% endfor %}
+                    </tbody>
+                </table>
             </div>
-            {% with pagination=skills_pagination, endpoint='admin_dashboard', limit_param='skills_limit', offset_param='skills_offset', label='Skills' %}
+            {% with pagination=services_pagination, endpoint='admin_dashboard', limit_param='services_limit', offset_param='services_offset', label='Services' %}
             {% include "_pagination.html" %}
             {% endwith %}
-        </article>
-    </section>
-
-    <section class="uk-card panel stack">
-        <h2 id="moderation">AI services moderation</h2>
-        <div class="table-wrap records-wrap">
-            <table class="uk-table uk-table-divider records-table" role="table">
-                <thead role="rowgroup">
-                    <tr role="row">
-                        <th scope="col" role="columnheader">Service</th>
-                        <th scope="col" role="columnheader">Freelancer</th>
-                        <th scope="col" role="columnheader">Price</th>
-                        <th scope="col" role="columnheader">Status</th>
-                        <th scope="col" role="columnheader">Action</th>
-                    </tr>
-                </thead>
-                <tbody role="rowgroup">
-                    {% for svc in services %}
-                    <tr role="row">
-                        <td role="cell"><a href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Freelancer</span>{{ svc.FreelancerName }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Price</span>USD {{ "%.2f"|format(svc.Price) }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="uk-label badge">{{ svc.Status }}</span></td>
-                        <td class="record-action-cell" role="cell">
-                            <form method="post" action="{{ url_for('admin_toggle_service', service_id=svc.ServiceID) }}">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                {% if svc.Status == 'Active' %}
-                                <button type="submit" class="uk-btn uk-btn-default" name="status" value="Inactive">Deactivate</button>
-                                {% else %}
-                                <button type="submit" class="uk-btn uk-btn-default" name="status" value="Active">Activate</button>
-                                {% endif %}
-                            </form>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% with pagination=services_pagination, endpoint='admin_dashboard', limit_param='services_limit', offset_param='services_offset', label='Services' %}
-        {% include "_pagination.html" %}
-        {% endwith %}
-    </section>
+        </section>
     </div>
 </div>
 {% endblock %}

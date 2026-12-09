@@ -1,159 +1,163 @@
 {% extends "base.html" %}
-{% block title %}Manager Reports · AI Projects and Services{% endblock %}
+{% block title %}Manager Reports · freelancer.lk{% endblock %}
+{% block body_class %} flk-page{% endblock %}
 {% block content %}
+<section class="flk-page-hero flk-page-hero-compact" aria-labelledby="manager-title">
+    <div class="flk-page-hero-inner">
+        <h1 id="manager-title">Manager analytics &amp; reports</h1>
+        <p class="flk-page-lead">Track marketplace activity and simulated payments.</p>
+    </div>
+</section>
+
 <div class="dashboard-layout">
-    <nav class="uk-card panel dashboard-nav" aria-label="Report sections">
-        <a href="#freelancers">Freelancers</a>
+    <nav class="dashboard-nav" aria-label="Report sections">
+        <a href="#freelancers">Builders</a>
         <a href="#clients">Clients</a>
         <a href="#financials">Project financials</a>
     </nav>
-    <div class="stack dashboard-content">
-    <header class="page-heading marketplace-heading">
-        <h1>Manager analytics &amp; reports</h1>
-        <p class="muted">Track marketplace activity and simulated payments.</p>
-    </header>
 
-    {% if analytics %}
-    <section class="stats-grid">
-        <article class="uk-card panel">
-            <p class="muted">Active users</p>
-            <p class="stat-value">{{ analytics.ActiveUsers }} / {{ analytics.TotalUsers }}</p>
-        </article>
-        <article class="uk-card panel">
-            <p class="muted">Active AI services</p>
-            <p class="stat-value">{{ analytics.ActiveServices }} / {{ analytics.TotalServices }}</p>
-        </article>
-        <article class="uk-card panel">
-            <p class="muted">Projects (Completed / Total)</p>
-            <p class="stat-value">{{ analytics.CompletedProjects }} / {{ analytics.TotalProjects }}</p>
-        </article>
-        <article class="uk-card panel">
-            <p class="muted">Total paid volume</p>
-            <p class="stat-value">USD {{ "%.2f"|format(analytics.TotalPaid) }}</p>
-        </article>
-        <article class="uk-card panel">
-            <p class="muted">Platform revenue (10%)</p>
-            <p class="stat-value">USD {{ "%.2f"|format(analytics.PlatformRevenue) }}</p>
-        </article>
-        <article class="uk-card panel">
-            <p class="muted">Outstanding balance</p>
-            <p class="stat-value">USD {{ "%.2f"|format(analytics.OutstandingBalance) }}</p>
-        </article>
-        <article class="uk-card panel">
-            <p class="muted">Refunded volume</p>
-            <p class="stat-value">USD {{ "%.2f"|format(analytics.RefundedAmount) }}</p>
-        </article>
-        <article class="uk-card panel">
-            <p class="muted">Unresolved disputes</p>
-            <p class="stat-value">{{ analytics.UnresolvedDisputes }} / {{ analytics.TotalDisputes }}</p>
-        </article>
-    </section>
-    {% endif %}
+    <div class="dashboard-content">
+        {% if analytics %}
+        <section class="flk-stats-row">
+            <article class="flk-stat-card">
+                <p class="flk-stat-label">Active users</p>
+                <p class="flk-stat-val">{{ analytics.ActiveUsers }} / {{ analytics.TotalUsers }}</p>
+            </article>
+            <article class="flk-stat-card">
+                <p class="flk-stat-label">Active services</p>
+                <p class="flk-stat-val">{{ analytics.ActiveServices }} / {{ analytics.TotalServices }}</p>
+            </article>
+            <article class="flk-stat-card">
+                <p class="flk-stat-label">Projects (Completed / Total)</p>
+                <p class="flk-stat-val">{{ analytics.CompletedProjects }} / {{ analytics.TotalProjects }}</p>
+            </article>
+            <article class="flk-stat-card">
+                <p class="flk-stat-label">Total paid volume</p>
+                <p class="flk-stat-val">USD {{ "%.2f"|format(analytics.TotalPaid) }}</p>
+            </article>
+            <article class="flk-stat-card">
+                <p class="flk-stat-label">Platform revenue (10%)</p>
+                <p class="flk-stat-val">USD {{ "%.2f"|format(analytics.PlatformRevenue) }}</p>
+            </article>
+            <article class="flk-stat-card">
+                <p class="flk-stat-label">Outstanding balance</p>
+                <p class="flk-stat-val">USD {{ "%.2f"|format(analytics.OutstandingBalance) }}</p>
+            </article>
+            <article class="flk-stat-card">
+                <p class="flk-stat-label">Refunded volume</p>
+                <p class="flk-stat-val">USD {{ "%.2f"|format(analytics.RefundedAmount) }}</p>
+            </article>
+            <article class="flk-stat-card">
+                <p class="flk-stat-label">Unresolved disputes</p>
+                <p class="flk-stat-val">{{ analytics.UnresolvedDisputes }} / {{ analytics.TotalDisputes }}</p>
+            </article>
+        </section>
+        {% endif %}
 
-    <section class="uk-card panel stack">
-        <h2 id="freelancers">Freelancers</h2>
-        <div class="table-wrap records-wrap">
-            <table class="uk-table uk-table-divider records-table" role="table">
-                <thead role="rowgroup">
-                    <tr role="row">
-                        <th scope="col" role="columnheader">Freelancer</th>
-                        <th scope="col" role="columnheader">Services</th>
-                        <th scope="col" role="columnheader">Proposals</th>
-                        <th scope="col" role="columnheader">Completed</th>
-                        <th scope="col" role="columnheader">Net earnings</th>
-                        <th scope="col" role="columnheader">Rating</th>
-                        <th scope="col" role="columnheader">Completion rate</th>
-                    </tr>
-                </thead>
-                <tbody role="rowgroup">
-                    {% for f in freelancer_summaries %}
-                    <tr role="row">
-                        <td role="cell"><a href="{{ url_for('public_profile', freelancer_id=f.FreelancerID) }}">{{ f.FreelancerName }}</a></td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Services</span>{{ f.ActiveServices }} / {{ f.TotalServices }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Proposals</span>{{ f.AcceptedProposals }} / {{ f.TotalProposals }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Completed</span>{{ f.CompletedProjects }} / {{ f.TotalProjects }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Net earnings</span>USD {{ "%.2f"|format(f.NetEarnings) }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Rating</span>{% if f.AverageRating is not none %}★ {{ "%.2f"|format(f.AverageRating) }}{% else %}—{% endif %}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Completion rate</span>{% if f.CompletionRate is not none %}{{ "%.1f"|format(f.CompletionRate) }}%{% else %}—{% endif %}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% with pagination=freelancer_summaries_pagination, endpoint='manager_dashboard', limit_param='freelancer_summaries_limit', offset_param='freelancer_summaries_offset', label='Freelancers' %}
-        {% include "_pagination.html" %}
-        {% endwith %}
-    </section>
+        <section class="flk-card flk-stack">
+            <h2 id="freelancers">Builders</h2>
+            <div class="flk-table-wrap records-wrap">
+                <table class="records-table" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">Builder</th>
+                            <th scope="col" role="columnheader">Services</th>
+                            <th scope="col" role="columnheader">Proposals</th>
+                            <th scope="col" role="columnheader">Completed</th>
+                            <th scope="col" role="columnheader">Net earnings</th>
+                            <th scope="col" role="columnheader">Rating</th>
+                            <th scope="col" role="columnheader">Completion rate</th>
+                        </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                        {% for f in freelancer_summaries %}
+                        <tr role="row">
+                            <td role="cell"><a class="flk-freelancer" href="{{ url_for('public_profile', freelancer_id=f.FreelancerID) }}">{{ f.FreelancerName }}</a></td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Services</span>{{ f.ActiveServices }} / {{ f.TotalServices }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Proposals</span>{{ f.AcceptedProposals }} / {{ f.TotalProposals }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Completed</span>{{ f.CompletedProjects }} / {{ f.TotalProjects }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Net earnings</span>USD {{ "%.2f"|format(f.NetEarnings) }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Rating</span>{% if f.AverageRating is not none %}★ {{ "%.2f"|format(f.AverageRating) }}{% else %}—{% endif %}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Completion rate</span>{% if f.CompletionRate is not none %}{{ "%.1f"|format(f.CompletionRate) }}%{% else %}—{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% with pagination=freelancer_summaries_pagination, endpoint='manager_dashboard', limit_param='freelancer_summaries_limit', offset_param='freelancer_summaries_offset', label='Freelancers' %}
+            {% include "_pagination.html" %}
+            {% endwith %}
+        </section>
 
-    <section class="uk-card panel stack">
-        <h2 id="clients">Clients</h2>
-        <div class="table-wrap records-wrap">
-            <table class="uk-table uk-table-divider records-table" role="table">
-                <thead role="rowgroup">
-                    <tr role="row">
-                        <th scope="col" role="columnheader">Client</th>
-                        <th scope="col" role="columnheader">Type</th>
-                        <th scope="col" role="columnheader">Projects</th>
-                        <th scope="col" role="columnheader">Service requests</th>
-                        <th scope="col" role="columnheader">Total spending</th>
-                        <th scope="col" role="columnheader">Outstanding</th>
-                        <th scope="col" role="columnheader">Completion rate</th>
-                    </tr>
-                </thead>
-                <tbody role="rowgroup">
-                    {% for c in client_summaries %}
-                    <tr role="row">
-                        <td role="cell">{{ c.OrganizationName or c.ClientName }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Type</span>{{ c.ClientType }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Projects</span>{{ c.CompletedProjects }} / {{ c.TotalProjects }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Service requests</span>{{ c.AcceptedServiceRequests }} / {{ c.TotalServiceRequests }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Total spending</span>USD {{ "%.2f"|format(c.TotalSpending) }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Outstanding</span>USD {{ "%.2f"|format(c.OutstandingBalance) }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Completion rate</span>{% if c.CompletionRate is not none %}{{ "%.1f"|format(c.CompletionRate) }}%{% else %}—{% endif %}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% with pagination=client_summaries_pagination, endpoint='manager_dashboard', limit_param='client_summaries_limit', offset_param='client_summaries_offset', label='Clients' %}
-        {% include "_pagination.html" %}
-        {% endwith %}
-    </section>
+        <section class="flk-card flk-stack">
+            <h2 id="clients">Clients</h2>
+            <div class="flk-table-wrap records-wrap">
+                <table class="records-table" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">Client</th>
+                            <th scope="col" role="columnheader">Type</th>
+                            <th scope="col" role="columnheader">Projects</th>
+                            <th scope="col" role="columnheader">Service requests</th>
+                            <th scope="col" role="columnheader">Total spending</th>
+                            <th scope="col" role="columnheader">Outstanding</th>
+                            <th scope="col" role="columnheader">Completion rate</th>
+                        </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                        {% for c in client_summaries %}
+                        <tr role="row">
+                            <td role="cell">{{ c.OrganizationName or c.ClientName }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Type</span>{{ c.ClientType }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Projects</span>{{ c.CompletedProjects }} / {{ c.TotalProjects }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Service requests</span>{{ c.AcceptedServiceRequests }} / {{ c.TotalServiceRequests }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Total spending</span>USD {{ "%.2f"|format(c.TotalSpending) }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Outstanding</span>USD {{ "%.2f"|format(c.OutstandingBalance) }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Completion rate</span>{% if c.CompletionRate is not none %}{{ "%.1f"|format(c.CompletionRate) }}%{% else %}—{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% with pagination=client_summaries_pagination, endpoint='manager_dashboard', limit_param='client_summaries_limit', offset_param='client_summaries_offset', label='Clients' %}
+            {% include "_pagination.html" %}
+            {% endwith %}
+        </section>
 
-    <section class="uk-card panel stack">
-        <h2 id="financials">Project financials</h2>
-        <div class="table-wrap records-wrap">
-            <table class="uk-table uk-table-divider records-table" role="table">
-                <thead role="rowgroup">
-                    <tr role="row">
-                        <th scope="col" role="columnheader">Project</th>
-                        <th scope="col" role="columnheader">Type</th>
-                        <th scope="col" role="columnheader">Status</th>
-                        <th scope="col" role="columnheader">Agreed</th>
-                        <th scope="col" role="columnheader">Paid</th>
-                        <th scope="col" role="columnheader">Commission</th>
-                        <th scope="col" role="columnheader">Outstanding</th>
-                    </tr>
-                </thead>
-                <tbody role="rowgroup">
-                    {% for p in project_payments %}
-                    <tr role="row">
-                        <td role="cell"><a href="{{ url_for('project_detail', project_id=p.ProjectID) }}">{{ p.ProjectTitle }}</a></td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Type</span>{{ p.ProjectType }}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="uk-label badge">{{ p.ProjectStatus }}</span></td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Agreed</span>{% if p.AgreedAmount is not none %}USD {{ "%.2f"|format(p.AgreedAmount) }}{% else %}—{% endif %}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Paid</span>{% if p.TotalPaid is not none %}USD {{ "%.2f"|format(p.TotalPaid) }}{% else %}—{% endif %}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Commission</span>{% if p.PlatformCommission is not none %}USD {{ "%.2f"|format(p.PlatformCommission) }}{% else %}—{% endif %}</td>
-                        <td role="cell"><span class="record-label" aria-hidden="true">Outstanding</span>{% if p.OutstandingBalance is not none %}USD {{ "%.2f"|format(p.OutstandingBalance) }}{% else %}—{% endif %}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% with pagination=project_payments_pagination, endpoint='manager_dashboard', limit_param='project_payments_limit', offset_param='project_payments_offset', label='Project payments' %}
-        {% include "_pagination.html" %}
-        {% endwith %}
-    </section>
+        <section class="flk-card flk-stack">
+            <h2 id="financials">Project financials</h2>
+            <div class="flk-table-wrap records-wrap">
+                <table class="records-table" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">Project</th>
+                            <th scope="col" role="columnheader">Type</th>
+                            <th scope="col" role="columnheader">Status</th>
+                            <th scope="col" role="columnheader">Agreed</th>
+                            <th scope="col" role="columnheader">Paid</th>
+                            <th scope="col" role="columnheader">Commission</th>
+                            <th scope="col" role="columnheader">Outstanding</th>
+                        </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                        {% for p in project_payments %}
+                        <tr role="row">
+                            <td role="cell"><a class="flk-freelancer" href="{{ url_for('project_detail', project_id=p.ProjectID) }}">{{ p.ProjectTitle }}</a></td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Type</span>{{ p.ProjectType }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="flk-status-pill">{{ p.ProjectStatus }}</span></td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Agreed</span>{% if p.AgreedAmount is not none %}USD {{ "%.2f"|format(p.AgreedAmount) }}{% else %}—{% endif %}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Paid</span>{% if p.TotalPaid is not none %}USD {{ "%.2f"|format(p.TotalPaid) }}{% else %}—{% endif %}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Commission</span>{% if p.PlatformCommission is not none %}USD {{ "%.2f"|format(p.PlatformCommission) }}{% else %}—{% endif %}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Outstanding</span>{% if p.OutstandingBalance is not none %}USD {{ "%.2f"|format(p.OutstandingBalance) }}{% else %}—{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% with pagination=project_payments_pagination, endpoint='manager_dashboard', limit_param='project_payments_limit', offset_param='project_payments_offset', label='Project payments' %}
+            {% include "_pagination.html" %}
+            {% endwith %}
+        </section>
     </div>
 </div>
 {% endblock %}
