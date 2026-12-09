@@ -10,16 +10,16 @@
             <div class="dashboard-identity">
                 <span class="dashboard-avatar" aria-hidden="true">{{ current_user.FullName[0]|upper }}</span>
                 <div>
-                    <h1 id="dashboard-title">{{ "Builder dashboard" if is_freelancer else "Client dashboard" }}</h1>
+                    <h1 id="dashboard-title">{{ "Freelancer dashboard" if is_freelancer else "Client dashboard" }}</h1>
                     <p class="page-subtitle" style="margin-top: 0.25rem;">{{ current_user.FullName }} · {{ current_user.Email }}</p>
                 </div>
             </div>
             <div class="form-buttons" style="margin-top: 0;">
                 {% if is_freelancer %}
                     <a href="{{ url_for('new_service') }}" class="btn btn-green">Publish service</a>
-                    <a href="{{ url_for('projects') }}" class="btn btn-outline">Browse open briefs</a>
+                    <a href="{{ url_for('projects') }}" class="btn btn-outline">Browse open projects</a>
                 {% else %}
-                    <a href="{{ url_for('new_project') }}" class="btn btn-orange">Post a brief</a>
+                    <a href="{{ url_for('new_project') }}" class="btn btn-orange">Post a project</a>
                     <a href="{{ url_for('services') }}" class="btn btn-outline">Browse services</a>
                 {% endif %}
             </div>
@@ -58,7 +58,7 @@
 
         {% if is_freelancer %}
         <section class="box stack-list">
-            <h2 id="your-services">Your service packages</h2>
+            <h2 id="your-services">Your services</h2>
             {% if owned_services %}
             <div class="table-box records-wrap">
                 <table class="records-table" role="table">
@@ -77,7 +77,7 @@
                         <tr role="row">
                             <td role="cell"><a class="user-link" href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Category</span>{{ svc.CategoryName }}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Price</span>Rs. {{ "%.2f"|format(svc.Price) }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Price</span>LKR {{ "%.2f"|format(svc.Price) }}</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Delivery</span>{{ svc.DeliveryDays }}d</td>
                             <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="status-badge">{{ svc.Status }}</span></td>
                             <td class="record-action-cell" role="cell">
@@ -99,7 +99,7 @@
                 </table>
             </div>
             {% else %}
-            <p class="muted-text" style="margin: 0;">You have not published any service packages yet.</p>
+            <p class="muted-text" style="margin: 0;">You have not published any services yet.</p>
             {% endif %}
         </section>
 
@@ -110,17 +110,21 @@
                 <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
                         <h3 style="margin: 0;">{{ item.ServiceTitle }}</h3>
-                        <p class="muted-text" style="margin: 0.25rem 0 0;">From {{ item.OrganizationName or item.ClientName }} · Rs. {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">From {{ item.OrganizationName or item.ClientName }} · LKR {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
                     </div>
                     <span class="status-badge">{{ item.Status }}</span>
                 </div>
                 <p class="pre-lines" style="margin: 0;">{{ item.Requirements }}</p>
                 {% if item.Status == 'Pending' %}
                 <div class="form-buttons" style="margin-top: 0;">
+                    {% if item.ClientAccountStatus == 'Active' and item.ServiceStatus == 'Active' %}
                     <form method="post" action="{{ url_for('accept_request', request_id=item.RequestID) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-green">Accept request</button>
                     </form>
+                    {% else %}
+                    <p class="muted-text">Cannot accept: {{ "client account is not active" if item.ClientAccountStatus != 'Active' else "service is inactive" }}.</p>
+                    {% endif %}
                     <form method="post" action="{{ url_for('reject_request', request_id=item.RequestID) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-outline">Reject</button>
@@ -141,8 +145,8 @@
             <article class="box stack-list">
                 <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
-                        <h3 style="margin: 0;"><a class="user-link" href="{{ url_for('project_detail', project_id=prop.ProjectID) }}">{{ prop.ProjectTitle }}</a></h3>
-                        <p class="muted-text" style="margin: 0.25rem 0 0;">Client: {{ prop.ClientName }} · Bid Rs. {{ "%.2f"|format(prop.ProposedAmount) }} · {{ prop.EstimatedDeliveryDays }} days</p>
+                        <h3 style="margin: 0;">{% if prop.IsPublic or prop.IsAssigned %}<a class="user-link" href="{{ url_for('project_detail', project_id=prop.ProjectID) }}">{{ prop.ProjectTitle }}</a>{% else %}{{ prop.ProjectTitle }}{% endif %}</h3>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">Client: {{ prop.ClientName }} · Proposal LKR {{ "%.2f"|format(prop.ProposedAmount) }} · {{ prop.EstimatedDeliveryDays }} days</p>
                     </div>
                     <span class="status-badge">{{ prop.Status }}</span>
                 </div>
@@ -166,7 +170,7 @@
                 <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
                         <h3 style="margin: 0;"><a class="user-link" href="{{ url_for('project_detail', project_id=item.ProjectID) }}">{{ item.ProjectTitle }}</a></h3>
-                        <p class="muted-text" style="margin: 0.25rem 0 0;">{{ item.ProjectType }} · Client: {{ item.OrganizationName or item.ClientName }} · Agreed Rs. {{ "%.2f"|format(item.AgreedAmount) }} · Paid Rs. {{ "%.2f"|format(item.TotalPaid) }}</p>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">{{ item.ProjectType }} · Client: {{ item.OrganizationName or item.ClientName }} · Agreed LKR {{ "%.2f"|format(item.AgreedAmount) }} · Paid LKR {{ "%.2f"|format(item.TotalPaid) }}</p>
                     </div>
                     <span class="status-badge">{{ "In Progress" if item.ProjectStatus == "InProgress" else item.ProjectStatus }}</span>
                 </div>
@@ -187,10 +191,10 @@
                         <p class="muted-text" style="margin: 0.25rem 0 0;">
                             {{ project.ProjectType }} · {{ project.CategoryName }} ·
                             {% if project.AssignmentID %}
-                                Builder: {{ project.FreelancerName }} ·
-                                Paid Rs. {{ "%.2f"|format(project.TotalPaid or 0) }} / Rs. {{ "%.2f"|format(project.AgreedAmount or 0) }}
+                                Freelancer: {{ project.FreelancerName }} ·
+                                Paid LKR {{ "%.2f"|format(project.TotalPaid or 0) }} / LKR {{ "%.2f"|format(project.AgreedAmount or 0) }}
                             {% else %}
-                                Budget Rs. {{ "%.2f"|format(project.Budget) }} · {{ project.PendingProposals }} pending proposals
+                                Budget LKR {{ "%.2f"|format(project.Budget) }} · {{ project.PendingProposals }} pending proposals
                             {% endif %}
                         </p>
                     </div>
@@ -198,7 +202,7 @@
                 </div>
             </article>
             {% else %}
-            <div class="box"><p class="muted-text" style="margin: 0;">You have no projects yet. Post a brief or request a service package to begin.</p></div>
+            <div class="box"><p class="muted-text" style="margin: 0;">You have no projects yet. Post a project or request a service to begin.</p></div>
             {% endfor %}
         </section>
 
@@ -208,8 +212,8 @@
             <article class="box stack-list">
                 <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
-                        <h3 style="margin: 0;"><a class="user-link" href="{{ url_for('service_detail', service_id=item.ServiceID) }}">{{ item.ServiceTitle }}</a></h3>
-                        <p class="muted-text" style="margin: 0.25rem 0 0;">Builder: {{ item.FreelancerName }} · Rs. {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
+                        <h3 style="margin: 0;">{% if item.IsPublic %}<a class="user-link" href="{{ url_for('service_detail', service_id=item.ServiceID) }}">{{ item.ServiceTitle }}</a>{% else %}{{ item.ServiceTitle }}{% endif %}</h3>
+                        <p class="muted-text" style="margin: 0.25rem 0 0;">Freelancer: {{ item.FreelancerName }} · LKR {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
                     </div>
                     <span class="status-badge">{{ item.Status }}</span>
                 </div>

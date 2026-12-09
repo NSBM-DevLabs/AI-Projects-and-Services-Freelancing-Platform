@@ -10,11 +10,11 @@
             {% if next_path %}
                 Sign in to continue to your selected page.
             {% elif signing_up and role == "Freelancer" %}
-                List your packages, bid on open client briefs, and track active work.
+                Publish services, submit proposals for open projects, and track active work.
             {% elif signing_up %}
-                Commission fixed-price packages or post a brief for local engineers.
+                Request fixed-price services or post a project for freelancers.
             {% else %}
-                Access your briefs, packages, and active project workspace.
+                Access your projects, services, and active project workspace.
             {% endif %}
         </p>
     </div>
@@ -89,7 +89,7 @@
 
         <div class="form-buttons">
             {% if signing_up and role == "Freelancer" %}
-                <button class="btn btn-red" type="submit">Create builder account</button>
+                <button class="btn btn-red" type="submit">Create freelancer account</button>
             {% elif signing_up %}
                 <button class="btn btn-orange" type="submit">Create client account</button>
             {% else %}
@@ -103,7 +103,7 @@
         <p>Already have an account? <a class="text-link" href="{{ url_for('login', next=next_path or none) }}">Log in</a>.</p>
         {% else %}
         <p>New here? <a class="text-link" href="{{ url_for('signup', role='client', next=next_path or none) }}">Create a client account</a> or
-            <a class="text-link" href="{{ url_for('signup', role='freelancer', next=next_path or none) }}">Join as a builder</a>.
+            <a class="text-link" href="{{ url_for('signup', role='freelancer', next=next_path or none) }}">Join as a freelancer</a>.
         </p>
         {% endif %}
     </div>

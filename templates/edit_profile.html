@@ -28,7 +28,7 @@
     {% if current_user.RoleName == 'Freelancer' %}
     <section class="box profile-form stack-list">
         <header>
-            <h1 style="margin: 0;">Edit builder profile</h1>
+            <h1 style="margin: 0;">Edit freelancer profile</h1>
             <p class="muted-text" style="margin: 0.45rem 0 0;">Clients see these details on your public profile and service pages.</p>
         </header>
         <form method="post" class="form-list">
@@ -69,10 +69,10 @@
             </div>
             <div class="form-group">
                 <label for="portfolio_url">Portfolio URL</label>
-                <input class="input-box" id="portfolio_url" name="portfolio_url" maxlength="500" value="{{ request.form.get('portfolio_url', profile.PortfolioURL or '') }}">
+                <input class="input-box" id="portfolio_url" name="portfolio_url" type="url" maxlength="500" value="{{ request.form.get('portfolio_url', profile.PortfolioURL or '') }}">
             </div>
             <label class="check-row">
-                <input class="uk-checkbox" type="checkbox" name="is_available" value="1" {% if profile.IsAvailable %}checked{% endif %}>
+                <input class="uk-checkbox" type="checkbox" name="is_available" value="1" {% if (request.form.get("is_available") == "1" if request.method == "POST" else profile.IsAvailable) %}checked{% endif %}>
                 <span>Available for new projects and service requests</span>
             </label>
             <div class="form-buttons">
@@ -179,7 +179,7 @@
                 </div>
                 <div class="form-group">
                     <label for="website_url">Website URL</label>
-                    <input class="input-box" id="website_url" name="website_url" maxlength="500" value="{{ request.form.get('website_url', profile.WebsiteURL or '') }}">
+                    <input class="input-box" id="website_url" name="website_url" type="url" maxlength="500" value="{{ request.form.get('website_url', profile.WebsiteURL or '') }}">
                 </div>
             </div>
             <div class="form-group">
