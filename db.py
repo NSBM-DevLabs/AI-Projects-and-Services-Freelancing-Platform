@@ -1,24 +1,20 @@
 from contextlib import closing
-import logging
 import os
 import re
 
 from flask import g
 from dotenv import load_dotenv
 
-logger = logging.getLogger(__name__)
-
 try:
     import pyodbc
 except ImportError:
     pyodbc = None
 
-
 load_dotenv()
 
 
 class DatabaseError(Exception):
-    """Safe user-facing database error."""
+    pass
 
 
 def _is_pyodbc_error(exc):
@@ -26,17 +22,14 @@ def _is_pyodbc_error(exc):
 
 
 def extract_sql_error_message(exc):
-    """Map pyodbc/SQL Server errors to safe user-facing messages."""
     raw = str(exc)
     code_match = re.search(r"\((\d{3,6})\)\s*\(SQL", raw)
     code = int(code_match.group(1)) if code_match else None
 
     if code is not None and 50000 <= code <= 51999:
         msg_match = re.search(r"\[SQL Server\](.*?)\s*\(\d+\)", raw)
-        if msg_match:
-            message = msg_match.group(1).strip()
-            if message:
-                return message
+        if msg_match and msg_match.group(1).strip():
+            return msg_match.group(1).strip()
 
     if code in (2601, 2627):
         return "A duplicate record already exists."
@@ -44,163 +37,123 @@ def extract_sql_error_message(exc):
         return "This action conflicts with existing data rules or references."
     if code in (53, 18456, 4060):
         return "Database connection is unavailable. Check database configuration."
-
     if pyodbc is not None and isinstance(exc, (pyodbc.OperationalError, pyodbc.InterfaceError)):
         return "Database connection is unavailable. Please try again shortly."
-
-    logger.warning("Unmapped database error: %s", raw)
     return "Unable to complete the database operation."
 
 
-def _format_odbc_value(value):
-    """Wrap an ODBC attribute value in braces and escape closing braces."""
-    return "{" + value.replace("}", "}}") + "}"
-
-
-def _get_connection_timeout():
-    raw_timeout = os.getenv("DB_CONNECTION_TIMEOUT", "5").strip()
-    try:
-        timeout = int(raw_timeout)
-    except ValueError as exc:
-        raise RuntimeError("DB_CONNECTION_TIMEOUT must be a positive integer.") from exc
-
-    if timeout <= 0:
-        raise RuntimeError("DB_CONNECTION_TIMEOUT must be a positive integer.")
-
-    return timeout
-
-
-# Build the connection string using environment settings.
-
 def build_connection_string():
-    explicit_connection_string = os.getenv("DB_CONNECTION_STRING", "").strip()
-    if explicit_connection_string:
-        return explicit_connection_string
+    explicit = os.getenv("DB_CONNECTION_STRING", "").strip()
+    if explicit:
+        return explicit
 
     server = os.getenv("DB_SERVER", r".\SQLEXPRESS").strip()
     database = os.getenv("DB_NAME", "AIFreelanceDB").strip()
     driver = os.getenv("DB_DRIVER", "ODBC Driver 18 for SQL Server").strip()
-    trust_certificate = os.getenv("DB_TRUST_CERTIFICATE", "no").strip().lower()
-    if trust_certificate not in ("yes", "no"):
+    trust_cert = os.getenv("DB_TRUST_CERTIFICATE", "no").strip().lower()
+    if trust_cert not in ("yes", "no"):
         raise RuntimeError("DB_TRUST_CERTIFICATE must be 'yes' or 'no'.")
+
     user = os.getenv("DB_USER", "").strip()
     password = os.getenv("DB_PASSWORD", "")
 
+    def wrap(val):
+        return "{" + val.replace("}", "}}") + "}"
+
     parts = [
-        f"DRIVER={_format_odbc_value(driver)}",
-        f"SERVER={_format_odbc_value(server)}",
-        f"DATABASE={_format_odbc_value(database)}",
+        f"DRIVER={wrap(driver)}",
+        f"SERVER={wrap(server)}",
+        f"DATABASE={wrap(database)}",
     ]
 
-    # Use SQL authentication when DB_USER is configured (e.g. Azure SQL or Docker),
-    # and keep Windows Authentication as the default for local SQLEXPRESS setups.
     if user:
         if not password:
             raise RuntimeError("DB_PASSWORD must be set when DB_USER is provided.")
-        parts.append(f"UID={_format_odbc_value(user)}")
-        parts.append(f"PWD={_format_odbc_value(password)}")
+        parts.append(f"UID={wrap(user)}")
+        parts.append(f"PWD={wrap(password)}")
     else:
         parts.append("Trusted_Connection=yes")
 
-    parts.extend([
-        "Encrypt=yes",
-        f"TrustServerCertificate={trust_certificate}",
-    ])
-
+    parts.extend(["Encrypt=yes", f"TrustServerCertificate={trust_cert}"])
     return ";".join(parts) + ";"
 
-
-# Reuse one database connection within the current application context.
 
 def get_db():
     if "db" not in g:
         if pyodbc is None:
-            raise RuntimeError(
-                "pyodbc is not installed. Install ODBC Driver 18 for SQL Server and requirements.txt."
-            )
-        g.db = pyodbc.connect(
-            build_connection_string(),
-            timeout=_get_connection_timeout(),
-            autocommit=False
-        )
-
+            raise RuntimeError("pyodbc is not installed. Check requirements.txt.")
+        raw_timeout = os.getenv("DB_CONNECTION_TIMEOUT", "5").strip()
+        try:
+            timeout = int(raw_timeout)
+        except ValueError:
+            raise RuntimeError("DB_CONNECTION_TIMEOUT must be a positive integer.")
+        if timeout <= 0:
+            raise RuntimeError("DB_CONNECTION_TIMEOUT must be a positive integer.")
+        g.db = pyodbc.connect(build_connection_string(), timeout=timeout, autocommit=False)
     return g.db
 
 
-# Roll back unfinished transactions before releasing the connection.
-
 def close_db(error=None):
-    connection = g.pop("db", None)
-
-    if connection is not None:
+    conn = g.pop("db", None)
+    if conn is not None:
         try:
-            connection.rollback()
+            conn.rollback()
         finally:
-            connection.close()
+            conn.close()
 
-
-# Register database cleanup with the Flask application.
 
 def init_app(app):
     app.teardown_appcontext(close_db)
 
 
 def get_db_or_raise():
-    """Return the active connection or raise DatabaseError when unavailable."""
     try:
         return get_db()
     except RuntimeError as exc:
-        raise DatabaseError(str(exc)) from exc
+        raise DatabaseError(str(exc))
     except Exception as exc:
         if _is_pyodbc_error(exc):
-            raise DatabaseError(extract_sql_error_message(exc)) from exc
-        raise DatabaseError("Database connection is unavailable.") from exc
+            raise DatabaseError(extract_sql_error_message(exc))
+        raise DatabaseError("Database connection is unavailable.")
 
 
 def rows_to_dicts(cursor, rows):
-    """Convert cursor rows to plain dictionaries keyed by column name."""
     if not cursor.description or not rows:
         return []
-    columns = [column[0] for column in cursor.description]
-    return [dict(zip(columns, row)) for row in rows]
+    cols = [col[0] for col in cursor.description]
+    return [dict(zip(cols, row)) for row in rows]
 
 
 def row_to_dict(cursor, row):
-    """Convert one cursor row to a dictionary keyed by column name."""
     if row is None or not cursor.description:
         return None
-    columns = [column[0] for column in cursor.description]
-    return dict(zip(columns, row))
+    cols = [col[0] for col in cursor.description]
+    return dict(zip(cols, row))
 
 
-def fetch_all(sql, *params):
-    """Execute a read-only parameterized query and return a list of dicts."""
-    connection = get_db_or_raise()
-    with closing(connection.cursor()) as cursor:
+def _run_select(sql, params, one=False):
+    conn = get_db_or_raise()
+    with closing(conn.cursor()) as cursor:
         try:
             cursor.execute(sql, *params)
+            if one:
+                return row_to_dict(cursor, cursor.fetchone())
             return rows_to_dicts(cursor, cursor.fetchall())
         except Exception as exc:
             if _is_pyodbc_error(exc):
-                raise DatabaseError(extract_sql_error_message(exc)) from exc
+                raise DatabaseError(extract_sql_error_message(exc))
             raise
+
+
+def fetch_all(sql, *params):
+    return _run_select(sql, params, one=False)
 
 
 def fetch_one(sql, *params):
-    """Execute a read-only parameterized query and return a dict or None."""
-    connection = get_db_or_raise()
-    with closing(connection.cursor()) as cursor:
-        try:
-            cursor.execute(sql, *params)
-            return row_to_dict(cursor, cursor.fetchone())
-        except Exception as exc:
-            if _is_pyodbc_error(exc):
-                raise DatabaseError(extract_sql_error_message(exc)) from exc
-            raise
+    return _run_select(sql, params, one=True)
 
 
 def fetch_proc_all(cursor, sql, *params):
-    """Execute a stored procedure and return all rows from its result set."""
     cursor.execute(sql, *params)
     while cursor.description is None:
         if not cursor.nextset():
@@ -209,13 +162,11 @@ def fetch_proc_all(cursor, sql, *params):
 
 
 def fetch_proc_one(cursor, sql, *params):
-    """Execute a stored procedure and return one row dict from its result set."""
     rows = fetch_proc_all(cursor, sql, *params)
     return rows[0] if rows else None
 
 
 def fetch_scalar(cursor, sql, *params):
-    """Execute a batch (such as INSERT + SCOPE_IDENTITY) and return its scalar value."""
     cursor.execute(sql, *params)
     while cursor.description is None:
         if not cursor.nextset():
@@ -225,37 +176,29 @@ def fetch_scalar(cursor, sql, *params):
 
 
 def run_transaction(callback, session_user_id=None):
-    """Run a database write callback inside one committed transaction."""
-    connection = get_db_or_raise()
-    with closing(connection.cursor()) as cursor:
+    conn = get_db_or_raise()
+    with closing(conn.cursor()) as cursor:
         try:
             if session_user_id is not None:
-                cursor.execute(
-                    "EXEC sys.sp_set_session_context @key = N'UserID', @value = ?",
-                    session_user_id,
-                )
+                cursor.execute("EXEC sys.sp_set_session_context @key = N'UserID', @value = ?", session_user_id)
             result = callback(cursor)
             if session_user_id is not None:
-                cursor.execute(
-                    "EXEC sys.sp_set_session_context @key = N'UserID', @value = NULL"
-                )
-            connection.commit()
+                cursor.execute("EXEC sys.sp_set_session_context @key = N'UserID', @value = NULL")
+            conn.commit()
             return result
         except Exception as exc:
             try:
-                connection.rollback()
+                conn.rollback()
             except Exception:
                 pass
             if session_user_id is not None:
                 try:
-                    cursor.execute(
-                        "EXEC sys.sp_set_session_context @key = N'UserID', @value = NULL"
-                    )
-                    connection.commit()
+                    cursor.execute("EXEC sys.sp_set_session_context @key = N'UserID', @value = NULL")
+                    conn.commit()
                 except Exception:
                     pass
             if isinstance(exc, DatabaseError):
                 raise
             if _is_pyodbc_error(exc):
-                raise DatabaseError(extract_sql_error_message(exc)) from exc
+                raise DatabaseError(extract_sql_error_message(exc))
             raise
