@@ -1,72 +1,79 @@
 {% extends "base.html" %}
-{% block title %}{{ profile.FullName }} · AI Projects and Services{% endblock %}
+{% block title %}{{ profile.FullName }} · freelancer.lk{% endblock %}
+{% block body_class %} flk-page{% endblock %}
 {% block content %}
-<div class="stack">
-    <a class="back-link" href="{{ url_for('services') }}">← All services</a>
-    <div class="profile-layout">
-        <aside class="uk-card panel profile-sidebar stack" aria-labelledby="profile-name">
-            <span class="dashboard-avatar" aria-hidden="true">{{ profile.FullName[0]|upper }}</span>
-            <div>
-                <h1 id="profile-name">{{ profile.FullName }}</h1>
-                {% if profile.ProfessionalTitle %}<p class="muted">{{ profile.ProfessionalTitle }}</p>{% endif %}
-            </div>
-            <div>
-                <span class="uk-label badge{{ ' badge-muted' if not profile.IsAvailable else '' }}">
-                    {{ "Available for work" if profile.IsAvailable else "Currently unavailable" }}
-                </span>
-            </div>
-            <dl class="profile-facts">
-                {% if profile.Country %}<div><dt>Location</dt><dd>{{ profile.Country }}</dd></div>{% endif %}
-                <div><dt>Experience</dt><dd>{{ profile.YearsOfExperience }} {{ 'year' if profile.YearsOfExperience == 1 else 'years' }}</dd></div>
-                {% if profile.AverageRating is not none %}<div><dt>Rating</dt><dd>{{ "%.2f"|format(profile.AverageRating) }}/5</dd></div>{% endif %}
-            </dl>
+<section class="flk-page-hero flk-page-hero-compact" aria-label="Builder profile">
+    <div class="flk-page-hero-inner">
+        <a class="flk-back-link" href="{{ url_for('services') }}">All services</a>
+    </div>
+</section>
+
+<div class="profile-layout">
+    <aside class="flk-card profile-sidebar flk-stack" aria-labelledby="profile-name">
+        <span class="dashboard-avatar" aria-hidden="true">{{ profile.FullName[0]|upper }}</span>
+        <div>
+            <h1 id="profile-name" style="margin: 0;">{{ profile.FullName }}</h1>
+            {% if profile.ProfessionalTitle %}<p class="flk-muted" style="margin: 0.35rem 0 0;">{{ profile.ProfessionalTitle }}</p>{% endif %}
+        </div>
+        <div>
+            <span class="flk-cat-pill">
+                <span class="flk-dot {{ 'flk-dot-green' if profile.IsAvailable else 'flk-dot-red' }}"></span>
+                {{ "Available for work" if profile.IsAvailable else "Currently unavailable" }}
+            </span>
+        </div>
+        <dl class="profile-facts">
+            {% if profile.Country %}<div><dt>Location</dt><dd>{{ profile.Country }}</dd></div>{% endif %}
+            <div><dt>Experience</dt><dd>{{ profile.YearsOfExperience }} {{ 'year' if profile.YearsOfExperience == 1 else 'years' }}</dd></div>
+            {% if profile.AverageRating is not none %}<div><dt>Rating</dt><dd>{{ "%.2f"|format(profile.AverageRating) }}/5</dd></div>{% endif %}
+        </dl>
+        <div class="flk-form-actions" style="margin-top: 0;">
             {% if profile.PortfolioURL %}
-            <a class="uk-btn uk-btn-default" href="{{ profile.PortfolioURL }}" rel="noopener noreferrer" target="_blank">View portfolio</a>
+            <a class="flk-btn flk-btn-ghost" href="{{ profile.PortfolioURL }}" rel="noopener noreferrer" target="_blank">View portfolio</a>
             {% endif %}
             {% if current_user and current_user.RoleName == 'Freelancer' and current_user.FreelancerID == request.view_args.freelancer_id %}
-            <a class="uk-btn uk-btn-primary" href="{{ url_for('edit_profile') }}">Edit profile</a>
+            <a class="flk-btn flk-btn-blue" href="{{ url_for('edit_profile') }}">Edit profile</a>
             {% endif %}
-        </aside>
-
-        <div class="stack profile-main">
-            {% if profile.Biography %}
-            <section class="uk-card panel stack" aria-labelledby="about-heading">
-                <h2 id="about-heading">About</h2>
-                <p class="preserve-lines">{{ profile.Biography }}</p>
-            </section>
-            {% endif %}
-
-            <section class="uk-card panel stack" aria-labelledby="skills-heading">
-                <h2 id="skills-heading">AI skills</h2>
-                {% if skills %}
-                <ul class="profile-skills">
-                    {% for skill in skills %}
-                    <li class="uk-label badge">{{ skill.SkillName }} · {{ skill.ProficiencyLevel }} · {{ skill.YearsOfExperience }} yrs</li>
-                    {% endfor %}
-                </ul>
-                {% else %}
-                <p class="muted">No skills listed yet.</p>
-                {% endif %}
-            </section>
-
-            <section class="stack" aria-labelledby="profile-services">
-                <h2 id="profile-services">Active AI services</h2>
-                {% include "_service_cards.html" %}
-            </section>
-
-            <section class="stack" aria-labelledby="profile-reviews">
-                <h2 id="profile-reviews">Client reviews</h2>
-                {% for review in reviews %}
-                <article class="uk-card panel stack">
-                    <p><strong>★ {{ review.Rating }}/5</strong> · {{ review.ProjectTitle }}</p>
-                    {% if review.Comment %}<p class="preserve-lines">{{ review.Comment }}</p>{% endif %}
-                    <p class="muted">By {{ review.ReviewerName }}</p>
-                </article>
-                {% else %}
-                <p class="muted">No completed assignment reviews yet.</p>
-                {% endfor %}
-            </section>
         </div>
+    </aside>
+
+    <div class="flk-stack profile-main">
+        {% if profile.Biography %}
+        <section class="flk-card flk-stack" aria-labelledby="about-heading">
+            <h2 id="about-heading">About</h2>
+            <p class="flk-preserve-lines" style="margin: 0;">{{ profile.Biography }}</p>
+        </section>
+        {% endif %}
+
+        <section class="flk-card flk-stack" aria-labelledby="skills-heading">
+            <h2 id="skills-heading">Skills</h2>
+            {% if skills %}
+            <ul class="profile-skills">
+                {% for skill in skills %}
+                <li class="flk-cat-pill"><span class="flk-dot flk-dot-blue"></span>{{ skill.SkillName }} · {{ skill.ProficiencyLevel }} · {{ skill.YearsOfExperience }} yrs</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="flk-muted" style="margin: 0;">No skills listed yet.</p>
+            {% endif %}
+        </section>
+
+        <section class="flk-stack" aria-labelledby="profile-services">
+            <h2 id="profile-services" style="margin: 0; font-size: 1.3rem;">Active service packages</h2>
+            {% include "_service_cards.html" %}
+        </section>
+
+        <section class="flk-stack" aria-labelledby="profile-reviews">
+            <h2 id="profile-reviews" style="margin: 0; font-size: 1.3rem;">Client reviews</h2>
+            {% for review in reviews %}
+            <article class="flk-card flk-stack">
+                <p style="margin: 0;"><strong>★ {{ review.Rating }}/5</strong> · {{ review.ProjectTitle }}</p>
+                {% if review.Comment %}<p class="flk-preserve-lines" style="margin: 0;">{{ review.Comment }}</p>{% endif %}
+                <p class="flk-muted" style="margin: 0;">By {{ review.ReviewerName }}</p>
+            </article>
+            {% else %}
+            <p class="flk-muted" style="margin: 0;">No completed assignment reviews yet.</p>
+            {% endfor %}
+        </section>
     </div>
 </div>
 {% endblock %}
