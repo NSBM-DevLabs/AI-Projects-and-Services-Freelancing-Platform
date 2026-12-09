@@ -128,7 +128,7 @@ body.home .site-nav .uk-btn-default,
 body.flk-page .site-nav .uk-btn-default {
     background: var(--flk-blue);
     border: 0;
-    color: var(--flk-ink);
+    color: #000000;
     font-weight: 600;
     border-radius: 999px;
     padding: 0 1.25rem;
@@ -138,7 +138,7 @@ body.flk-page .site-nav .uk-btn-default {
 body.home .site-nav .uk-btn-default:hover,
 body.flk-page .site-nav .uk-btn-default:hover {
     background: var(--flk-blue-hover);
-    color: var(--flk-ink);
+    color: #000000;
 }
 
 .flk-sr-only {
@@ -221,7 +221,7 @@ body.home .flk-search-btn {
     border: 0;
     border-radius: 50%;
     background: var(--flk-green);
-    color: #05241c;
+    color: #000000;
     cursor: pointer;
 }
 
@@ -544,6 +544,7 @@ body.flk-page .flk-btn {
     padding: 0.6rem 1.45rem;
     border: 0;
     border-radius: 999px;
+    color: #000000;
     font-size: 0.93rem;
     font-weight: 600;
     line-height: 1.2;
@@ -554,49 +555,49 @@ body.flk-page .flk-btn {
 body.home .flk-btn-blue,
 body.flk-page .flk-btn-blue {
     background: var(--flk-blue);
-    color: var(--flk-ink);
+    color: #000000;
 }
 
 body.home .flk-btn-blue:hover,
 body.flk-page .flk-btn-blue:hover {
     background: var(--flk-blue-hover);
-    color: var(--flk-ink);
+    color: #000000;
 }
 
 body.home .flk-btn-green,
 body.flk-page .flk-btn-green {
     background: var(--flk-green);
-    color: #05241c;
+    color: #000000;
 }
 
 body.home .flk-btn-green:hover,
 body.flk-page .flk-btn-green:hover {
     background: var(--flk-green-hover);
-    color: #05241c;
+    color: #000000;
 }
 
 body.home .flk-btn-orange,
 body.flk-page .flk-btn-orange {
     background: var(--flk-orange);
-    color: #1f0e03;
+    color: #000000;
 }
 
 body.home .flk-btn-orange:hover,
 body.flk-page .flk-btn-orange:hover {
     background: var(--flk-orange-hover);
-    color: #1f0e03;
+    color: #000000;
 }
 
 body.home .flk-btn-red,
 body.flk-page .flk-btn-red {
     background: var(--flk-red);
-    color: #21070a;
+    color: #000000;
 }
 
 body.home .flk-btn-red:hover,
 body.flk-page .flk-btn-red:hover {
     background: var(--flk-red-hover);
-    color: #21070a;
+    color: #000000;
 }
 
 /* Empty & offline states */
@@ -902,13 +903,13 @@ body.flk-page .flk-auth-switch p {
 body.flk-page .flk-btn-ghost {
     background: #ffffff;
     border: 1px solid var(--flk-border);
-    color: var(--flk-ink);
+    color: #000000;
 }
 
 body.flk-page .flk-btn-ghost:hover {
     border-color: var(--flk-border-hover);
     background: #ffffff;
-    color: var(--flk-ink);
+    color: #000000;
 }
 
 body.flk-page .flk-two-col {
