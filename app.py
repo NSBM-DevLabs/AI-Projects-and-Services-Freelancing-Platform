@@ -128,9 +128,11 @@ def read_skills(form):
 
 def create_app():
     app = Flask(__name__)
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
+        SESSION_COOKIE_SECURE=True,
+        SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         MAX_CONTENT_LENGTH=64 * 1024,
     )
@@ -148,7 +150,7 @@ def create_app():
         if request.method == "POST":
             expected = session.get("csrf_token", "")
             supplied = request.form.get("csrf_token", "")
-            if not expected or expected != supplied:
+            if not expected or not secrets.compare_digest(expected, supplied):
                 abort(400)
         user_id = session.get("user_id")
         if user_id is not None:

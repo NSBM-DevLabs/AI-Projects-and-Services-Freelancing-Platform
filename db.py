@@ -22,6 +22,14 @@ def is_db_error(exc):
 
 def format_db_error(exc):
     raw = str(exc)
+
+    if "40613" in raw:
+        return "Database 'AIFreelanceDB' is unavailable. The Azure SQL database may be paused, restarting, or have access restrictions."
+    if "18456" in raw:
+        return "Database login failed. Check the Azure SQL username and password."
+    if "4060" in raw:
+        return "The configured database could not be opened. Check DB_NAME and database permissions."
+
     if "[SQL Server]" in raw:
         msg = raw.split("[SQL Server]")[-1].split("(")[0].strip()
         if msg:
