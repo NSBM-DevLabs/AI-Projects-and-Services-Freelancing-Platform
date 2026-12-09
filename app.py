@@ -4,6 +4,7 @@ from functools import wraps
 import os
 import re
 import secrets
+from urllib.parse import urlsplit
 
 from flask import (
     Flask, abort, flash, g, redirect, render_template, request, session, url_for,
@@ -141,6 +142,25 @@ def _parse_future_deadline(raw_value):
     return parsed
 
 
+def _is_safe_url(value):
+    if not value or len(value) > 500:
+        return False
+    if any(char.isspace() or ord(char) < 32 or ord(char) == 127 or char == "\\" for char in value):
+        return False
+    try:
+        parts = urlsplit(value)
+        # Reading the port also rejects malformed or out-of-range ports.
+        _ = parts.port
+        return (
+            parts.scheme in ("http", "https")
+            and bool(parts.hostname)
+            and parts.username is None
+            and parts.password is None
+        )
+    except ValueError:
+        return False
+
+
 def _safe_next_path(value):
     text = (value or "").strip()
     if re.fullmatch(r"/(services|projects)/[0-9]{1,12}", text):
@@ -152,6 +172,8 @@ def _parse_project_requirements(form):
     titles = form.getlist("requirement_title")
     descriptions = form.getlist("requirement_description")
     mandatory_flags = set(form.getlist("requirement_mandatory"))
+    if len(titles) != len(descriptions) or len(titles) > 3:
+        raise ValueError("Submit up to three complete requirement rows.")
     requirements = []
 
     for index, (title, description) in enumerate(zip(titles, descriptions)):
@@ -173,7 +195,10 @@ def _parse_project_skills(form):
     skill_ids = form.getlist("skill_id")
     proficiencies = form.getlist("skill_proficiency")
     mandatory_flags = set(form.getlist("skill_mandatory"))
+    if len(skill_ids) != len(proficiencies) or len(skill_ids) > 4:
+        raise ValueError("Submit up to four complete skill rows.")
     skills = []
+    seen_skill_ids = set()
 
     for index, (raw_skill_id, proficiency) in enumerate(zip(skill_ids, proficiencies)):
         clean_skill_id = raw_skill_id.strip()
@@ -182,6 +207,9 @@ def _parse_project_skills(form):
         skill_id = _parse_positive_int(clean_skill_id, "skill", minimum=1, maximum=1000000)
         if proficiency not in auth_service.VALID_PROFICIENCY_LEVELS:
             raise ValueError("Choose a valid minimum proficiency level.")
+        if skill_id in seen_skill_ids:
+            raise ValueError("Choose each required skill only once.")
+        seen_skill_ids.add(skill_id)
         skills.append({
             "skill_id": skill_id,
             "minimum_proficiency": proficiency,
@@ -280,8 +308,12 @@ def create_app():
 
         return decorate
 
-    def form_value(name):
-        return request.form.get(name, "").strip()
+    def form_value(name, maximum=None):
+        value = request.form.get(name, "").strip()
+        if maximum is not None and len(value.encode("utf-16-le")) // 2 > maximum:
+            label = name.replace("_", " ").capitalize()
+            raise ValueError(f"{label} must be {maximum} characters or fewer.")
+        return value
 
     def read_service_form():
         title = form_value("title")
@@ -366,7 +398,13 @@ def create_app():
             and g.user["RoleName"] == "Freelancer"
             and g.user["FreelancerID"] == service["FreelancerID"]
         )
-        if service["Status"] != "Active" and not is_owner and (not g.user or g.user["RoleName"] != "Administrator"):
+        is_staff = g.user is not None and g.user["RoleName"] in ("Administrator", "Manager")
+        is_public = (
+            service["Status"] == "Active"
+            and service["FreelancerAccountStatus"] == "Active"
+            and service["CategoryIsActive"]
+        )
+        if not (is_public or is_owner or is_staff):
             abort(404)
 
         if request.method == "POST":
@@ -504,10 +542,17 @@ def create_app():
         profile = auth_service.get_freelancer_profile(freelancer_id)
         if profile is None:
             abort(404)
+        is_staff = g.user is not None and g.user["RoleName"] in ("Administrator", "Manager")
+        if profile["AccountStatus"] != "Active" and not is_staff:
+            abort(404)
         skills = auth_service.list_freelancer_skills(freelancer_id)
         services_list = catalog_service.list_services(freelancer_id=freelancer_id, active_only=True)
         reviews = auth_service.list_freelancer_reviews(freelancer_id)
-        return render_template("profile.html", profile=profile, skills=skills, services=services_list, reviews=reviews)
+        portfolio_url = profile.get("PortfolioURL")
+        return render_template(
+            "profile.html", profile=profile, skills=skills, services=services_list, reviews=reviews,
+            portfolio_url=portfolio_url if _is_safe_url(portfolio_url) else "",
+        )
 
     @app.route("/signup/<role>", methods=["GET", "POST"])
     def signup(role):
@@ -537,12 +582,12 @@ def create_app():
                     last_name=last_name,
                     email=email,
                     password=password,
-                    country=form_value("country"),
-                    phone_number=form_value("phone_number"),
+                    country=form_value("country", 100),
+                    phone_number=form_value("phone_number", 25),
                     client_type=form_value("client_type") or "Individual",
-                    organization_name=form_value("organization_name"),
-                    industry=form_value("industry"),
-                    professional_title=form_value("professional_title"),
+                    organization_name=form_value("organization_name", 150),
+                    industry=form_value("industry", 100),
+                    professional_title=form_value("professional_title", 150),
                 )
             except (ValueError, db.DatabaseError) as error:
                 flash(str(error), "error")
@@ -596,8 +641,10 @@ def create_app():
                 try:
                     if not 1 <= len(first_name) <= 50 or not 1 <= len(last_name) <= 50:
                         raise ValueError("Enter a first and last name (up to 50 characters each).")
-                    if len(professional_title) > 150 or len(portfolio_url) > 500:
-                        raise ValueError("Keep title within 150 characters and portfolio URL within 500.")
+                    if len(professional_title.encode("utf-16-le")) // 2 > 150:
+                        raise ValueError("Keep title within 150 characters.")
+                    if portfolio_url and not _is_safe_url(portfolio_url):
+                        raise ValueError("Enter a valid portfolio URL (http:// or https://, up to 500 characters).")
                     years = _parse_positive_int(
                         form_value("years_of_experience") or "0",
                         "years of experience",
@@ -609,10 +656,10 @@ def create_app():
                         freelancer_id=g.user["FreelancerID"],
                         first_name=first_name,
                         last_name=last_name,
-                        country=form_value("country"),
-                        phone_number=form_value("phone_number"),
+                        country=form_value("country", 100),
+                        phone_number=form_value("phone_number", 25),
                         professional_title=professional_title,
-                        biography=form_value("biography"),
+                        biography=form_value("biography", 3000),
                         years_of_experience=years,
                         portfolio_url=portfolio_url,
                         is_available=request.form.get("is_available") == "1",
@@ -635,21 +682,24 @@ def create_app():
         if request.method == "POST":
             first_name = form_value("first_name")
             last_name = form_value("last_name")
+            website_url = form_value("website_url")
             try:
                 if not 1 <= len(first_name) <= 50 or not 1 <= len(last_name) <= 50:
                     raise ValueError("Enter a first and last name (up to 50 characters each).")
+                if website_url and not _is_safe_url(website_url):
+                    raise ValueError("Enter a valid website URL (http:// or https://, up to 500 characters).")
                 auth_service.update_client_profile(
                     user_id=g.user["UserID"],
                     client_id=g.user["ClientID"],
                     first_name=first_name,
                     last_name=last_name,
-                    country=form_value("country"),
-                    phone_number=form_value("phone_number"),
+                    country=form_value("country", 100),
+                    phone_number=form_value("phone_number", 25),
                     client_type=form_value("client_type"),
-                    organization_name=form_value("organization_name"),
-                    industry=form_value("industry"),
-                    website_url=form_value("website_url"),
-                    description=form_value("description"),
+                    organization_name=form_value("organization_name", 150),
+                    industry=form_value("industry", 100),
+                    website_url=website_url,
+                    description=form_value("description", 2000),
                 )
             except (ValueError, db.DatabaseError) as error:
                 flash(str(error), "error")
@@ -771,7 +821,12 @@ def create_app():
             and g.user["FreelancerID"] == project["FreelancerID"]
         )
         is_staff = g.user is not None and g.user["RoleName"] in ("Administrator", "Manager")
-        is_public_open = project["ProjectType"] == "Posted" and project["Status"] == "Open"
+        is_public_open = (
+            project["ProjectType"] == "Posted"
+            and project["Status"] == "Open"
+            and project["ClientAccountStatus"] == "Active"
+            and project["CategoryIsActive"]
+        )
 
         if not (is_public_open or is_owner_client or is_assigned_freelancer or is_staff):
             if not g.user:
@@ -823,7 +878,12 @@ def create_app():
             is_owner_client=is_owner_client,
             is_assigned_freelancer=is_assigned_freelancer,
             is_staff=is_staff,
+            is_public_open=is_public_open,
             payment_methods=assignment_service.VALID_PAYMENT_METHODS,
+            payment_reference=(
+                f"SIM-{project['AssignmentID']}-{secrets.token_hex(16).upper()}"
+                if is_owner_client and project["AssignmentID"] is not None else None
+            ),
         )
 
     @app.post("/projects/<int:project_id>/proposals")
@@ -844,6 +904,12 @@ def create_app():
             )
         except (ValueError, db.DatabaseError) as error:
             flash(str(error), "error")
+            project = project_service.get_project_detail(project_id)
+            if not project or not (
+                project["ProjectType"] == "Posted" and project["Status"] == "Open"
+                and project["ClientAccountStatus"] == "Active" and project["CategoryIsActive"]
+            ):
+                return redirect(url_for("dashboard"))
         else:
             flash("Proposal submitted.", "success")
         return redirect(url_for("project_detail", project_id=project_id))
@@ -882,15 +948,12 @@ def create_app():
     @app.post("/proposals/<int:proposal_id>/withdraw")
     @role_required("Freelancer")
     def withdraw_proposal(proposal_id):
-        project_id = form_value("project_id")
         try:
             project_service.withdraw_proposal(proposal_id, g.user["FreelancerID"])
         except db.DatabaseError as error:
             flash(str(error), "error")
         else:
             flash("Proposal withdrawn.", "success")
-        if re.fullmatch(r"[0-9]{1,12}", project_id):
-            return redirect(url_for("project_detail", project_id=int(project_id)))
         return redirect(url_for("dashboard"))
 
     # Workspace actions (status, payments, reviews, disputes)
@@ -917,9 +980,9 @@ def create_app():
         try:
             amount = _parse_money(form_value("amount"), "payment amount")
             payment_method = form_value("payment_method")
-            transaction_ref = form_value("transaction_reference")
-            if len(transaction_ref) > 100:
-                raise ValueError("Transaction reference must be 100 characters or fewer.")
+            transaction_ref = form_value("transaction_reference", 100)
+            if not transaction_ref:
+                raise ValueError("Payment reference missing. Reload the project and try again.")
             result = assignment_service.record_payment(
                 assignment_id=assignment_id,
                 client_user_id=g.user["UserID"],

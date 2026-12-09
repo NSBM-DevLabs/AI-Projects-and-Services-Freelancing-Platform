@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Edit profile - freelancer.lk{% endblock %}
+{% block title %}Edit profile · freelancer.lk{% endblock %}
 {% block body_class %} flk-page{% endblock %}
 {% block content %}
 <section class="flk-page-hero flk-page-hero-compact" aria-label="Edit profile">
@@ -69,10 +69,10 @@
             </div>
             <div class="flk-field">
                 <label for="portfolio_url">Portfolio URL</label>
-                <input class="flk-input" id="portfolio_url" name="portfolio_url" maxlength="500" value="{{ request.form.get('portfolio_url', profile.PortfolioURL or '') }}">
+                <input class="flk-input" id="portfolio_url" name="portfolio_url" type="url" maxlength="500" value="{{ request.form.get('portfolio_url', profile.PortfolioURL or '') }}">
             </div>
             <label class="flk-checkbox-row">
-                <input class="uk-checkbox" type="checkbox" name="is_available" value="1" {% if profile.IsAvailable %}checked{% endif %}>
+                <input class="uk-checkbox" type="checkbox" name="is_available" value="1" {% if (request.form.get("is_available") == "1" if request.method == "POST" else profile.IsAvailable) %}checked{% endif %}>
                 <span>Available for new projects and service requests</span>
             </label>
             <div class="flk-form-actions">
@@ -179,7 +179,7 @@
                 </div>
                 <div class="flk-field">
                     <label for="website_url">Website URL</label>
-                    <input class="flk-input" id="website_url" name="website_url" maxlength="500" value="{{ request.form.get('website_url', profile.WebsiteURL or '') }}">
+                    <input class="flk-input" id="website_url" name="website_url" type="url" maxlength="500" value="{{ request.form.get('website_url', profile.WebsiteURL or '') }}">
                 </div>
             </div>
             <div class="flk-field">

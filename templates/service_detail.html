@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ service.Title }} - freelancer.lk{% endblock %}
+{% block title %}{{ service.Title }} · freelancer.lk{% endblock %}
 {% block body_class %} flk-page{% endblock %}
 {% block content %}
 <section class="flk-page-hero flk-page-hero-compact" aria-labelledby="service-detail-title">
@@ -39,7 +39,7 @@
             <a class="flk-btn flk-btn-green" href="{{ url_for('login', next=url_for('service_detail', service_id=service.ServiceID)) }}">Log in to request</a>
         </div>
     </article>
-    {% elif current_user.RoleName == 'Client' and service.Status == 'Active' and service.FreelancerAccountStatus == 'Active' %}
+    {% elif current_user.RoleName == 'Client' and service.Status == 'Active' and service.FreelancerAccountStatus == 'Active' and service.CategoryIsActive %}
     <article class="flk-card flk-stack">
         <h2>Request this service</h2>
         <form method="post" class="flk-form-stack">

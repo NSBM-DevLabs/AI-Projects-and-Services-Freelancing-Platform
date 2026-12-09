@@ -117,7 +117,7 @@ def get_service(service_id):
     return db.fetch_one(
         """
         SELECT s.ServiceID, s.FreelancerID, f.UserID AS FreelancerUserID,
-               s.CategoryID, c.CategoryName, s.Title, s.Description,
+               s.CategoryID, c.CategoryName, c.IsActive AS CategoryIsActive, s.Title, s.Description,
                s.Price, s.DeliveryDays, s.ImageURL, s.Status, s.CreatedAt,
                CONCAT(u.FirstName, N' ', u.LastName) AS FreelancerName,
                u.Status AS FreelancerAccountStatus, f.ProfessionalTitle, f.IsAvailable,
@@ -213,10 +213,11 @@ def create_service_request(client_id, service_id, requirements, requested_amount
     def insert_request(cursor):
         cursor.execute(
             """
-            SELECT s.Status, u.Status
-            FROM dbo.AIService AS s
+            SELECT s.Status, u.Status, c.IsActive
+            FROM dbo.AIService AS s WITH (HOLDLOCK)
             INNER JOIN dbo.Freelancer AS f ON f.FreelancerID = s.FreelancerID
-            INNER JOIN dbo.UserAccount AS u ON u.UserID = f.UserID
+            INNER JOIN dbo.UserAccount AS u WITH (HOLDLOCK) ON u.UserID = f.UserID
+            INNER JOIN dbo.AICategory AS c WITH (HOLDLOCK) ON c.CategoryID = s.CategoryID
             WHERE s.ServiceID = ?;
             """,
             service_id,
@@ -224,7 +225,7 @@ def create_service_request(client_id, service_id, requirements, requested_amount
         row = cursor.fetchone()
         if row is None:
             raise db.DatabaseError("Service listing does not exist.")
-        if row[0] != "Active" or row[1] != "Active":
+        if row[0] != "Active" or row[1] != "Active" or not row[2]:
             raise db.DatabaseError("This service is not currently accepting requests.")
 
         return db.fetch_scalar(
@@ -275,11 +276,14 @@ def list_service_requests_for_client(client_id):
         SELECT sr.RequestID, sr.ServiceID, s.Title AS ServiceTitle, s.FreelancerID,
                sr.Requirements, sr.RequestedAmount, sr.RequestedDeliveryDays,
                sr.Status, sr.RequestedAt, sr.DecisionAt,
-               CONCAT(fu.FirstName, N' ', fu.LastName) AS FreelancerName, a.ProjectID
+               CONCAT(fu.FirstName, N' ', fu.LastName) AS FreelancerName, a.ProjectID,
+               CASE WHEN s.Status = 'Active' AND fu.Status = 'Active' AND cat.IsActive = 1
+                    THEN 1 ELSE 0 END AS IsPublic
         FROM dbo.ServiceRequest AS sr
         INNER JOIN dbo.AIService AS s ON s.ServiceID = sr.ServiceID
         INNER JOIN dbo.Freelancer AS f ON f.FreelancerID = s.FreelancerID
         INNER JOIN dbo.UserAccount AS fu ON fu.UserID = f.UserID
+        INNER JOIN dbo.AICategory AS cat ON cat.CategoryID = s.CategoryID
         LEFT JOIN dbo.Assignment AS a ON a.RequestID = sr.RequestID
         WHERE sr.ClientID = ?
         ORDER BY sr.RequestedAt DESC, sr.RequestID DESC;

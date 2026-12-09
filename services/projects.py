@@ -5,7 +5,7 @@ from services.auth import VALID_PROFICIENCY_LEVELS
 
 
 def _open_project_filters(category_id=None, search=None):
-    conds = ["p.ProjectType = 'Posted'", "p.Status = 'Open'", "cu.Status = 'Active'"]
+    conds = ["p.ProjectType = 'Posted'", "p.Status = 'Open'", "cu.Status = 'Active'", "c.IsActive = 1"]
     params = []
     if category_id is not None:
         conds.append("p.CategoryID = ?")
@@ -106,11 +106,17 @@ def list_freelancer_proposals(freelancer_id):
         SELECT pr.ProposalID, pr.ProjectID, p.Title AS ProjectTitle, p.Status AS ProjectStatus,
                p.Budget AS ProjectBudget, pr.CoverLetter, pr.ProposedAmount,
                pr.EstimatedDeliveryDays, pr.Status, pr.SubmittedAt, pr.DecisionAt,
-               CONCAT(cu.FirstName, N' ', cu.LastName) AS ClientName
+               CONCAT(cu.FirstName, N' ', cu.LastName) AS ClientName,
+               CASE WHEN p.ProjectType = 'Posted' AND p.Status = 'Open'
+                         AND cu.Status = 'Active' AND c.IsActive = 1
+                    THEN 1 ELSE 0 END AS IsPublic,
+               CASE WHEN a.AssignmentID IS NOT NULL THEN 1 ELSE 0 END AS IsAssigned
         FROM dbo.Proposal AS pr
         INNER JOIN dbo.Project AS p ON p.ProjectID = pr.ProjectID
         INNER JOIN dbo.Client AS cl ON cl.ClientID = p.ClientID
         INNER JOIN dbo.UserAccount AS cu ON cu.UserID = cl.UserID
+        INNER JOIN dbo.AICategory AS c ON c.CategoryID = p.CategoryID
+        LEFT JOIN dbo.Assignment AS a ON a.ProjectID = p.ProjectID AND a.FreelancerID = pr.FreelancerID
         WHERE pr.FreelancerID = ?
         ORDER BY pr.SubmittedAt DESC, pr.ProposalID DESC;
         """,
@@ -123,7 +129,8 @@ def get_project_detail(project_id):
         """
         SELECT p.ProjectID, p.ClientID, cl.UserID AS ClientUserID, p.CategoryID, c.CategoryName,
                p.Title, p.Description, p.ProjectType, p.Budget, p.Deadline, p.Status,
-               p.CreatedAt, p.UpdatedAt,
+               p.CreatedAt, p.UpdatedAt, cu.Status AS ClientAccountStatus,
+               c.IsActive AS CategoryIsActive, fu.Status AS AssignedFreelancerAccountStatus,
                CONCAT(cu.FirstName, N' ', cu.LastName) AS ClientName,
                cl.ClientType, cl.OrganizationName, a.AssignmentID, a.FreelancerID,
                f.UserID AS FreelancerUserID,
@@ -176,7 +183,7 @@ def list_project_proposals(project_id):
                pr.ProposedAmount, pr.EstimatedDeliveryDays, pr.Status,
                pr.SubmittedAt, pr.DecisionAt,
                CONCAT(fu.FirstName, N' ', fu.LastName) AS FreelancerName,
-               f.ProfessionalTitle, f.YearsOfExperience,
+               f.ProfessionalTitle, f.YearsOfExperience, fu.Status AS FreelancerAccountStatus,
                dbo.fn_CalculateFreelancerRating(f.FreelancerID) AS AverageRating
         FROM dbo.Proposal AS pr
         INNER JOIN dbo.Freelancer AS f ON f.FreelancerID = pr.FreelancerID
@@ -271,7 +278,8 @@ def create_posted_project(
             if skill_id in seen_skills:
                 continue
             seen_skills.add(skill_id)
-            cursor.execute("SELECT 1 FROM dbo.AISkill WHERE SkillID = ? AND IsActive = 1;", skill_id)
+            cursor.execute("SELECT 1 FROM dbo.AISkill AS s INNER JOIN dbo.AICategory AS c ON c.CategoryID = s.CategoryID "
+            "WHERE s.SkillID = ? AND s.IsActive = 1 AND c.IsActive = 1;", skill_id)
             if cursor.fetchone() is None:
                 raise db.DatabaseError("One of the selected AI skills is not active.")
             cursor.execute(
@@ -300,12 +308,24 @@ def find_matching_freelancers(project_id):
 
 def submit_proposal(project_id, freelancer_id, cover_letter, proposed_amount, estimated_delivery_days):
     def insert_proposal(cursor):
-        cursor.execute("SELECT ProjectType, Status FROM dbo.Project WHERE ProjectID = ?;", project_id)
+        cursor.execute(
+            """
+            SELECT p.ProjectType, p.Status, u.Status, c.IsActive
+            FROM dbo.Project AS p WITH (UPDLOCK, HOLDLOCK)
+            INNER JOIN dbo.Client AS cl ON cl.ClientID = p.ClientID
+            INNER JOIN dbo.UserAccount AS u WITH (HOLDLOCK) ON u.UserID = cl.UserID
+            INNER JOIN dbo.AICategory AS c WITH (HOLDLOCK) ON c.CategoryID = p.CategoryID
+            WHERE p.ProjectID = ?;
+            """,
+            project_id,
+        )
         project_row = cursor.fetchone()
         if project_row is None:
             raise db.DatabaseError("Project does not exist.")
         if project_row[0] != "Posted" or project_row[1] != "Open":
             raise db.DatabaseError("Proposals can only be submitted to Open posted projects.")
+        if project_row[2] != "Active" or not project_row[3]:
+            raise db.DatabaseError("This project is not currently accepting proposals.")
 
         cursor.execute(
             "SELECT 1 FROM dbo.Proposal WHERE ProjectID = ? AND FreelancerID = ?;",

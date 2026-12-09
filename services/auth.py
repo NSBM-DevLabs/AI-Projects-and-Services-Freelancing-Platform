@@ -149,7 +149,7 @@ def get_freelancer_profile(freelancer_id):
         """
         SELECT f.FreelancerID, f.UserID, u.FirstName, u.LastName,
                CONCAT(u.FirstName, N' ', u.LastName) AS FullName,
-               u.Country, u.Status AS AccountStatus, f.ProfessionalTitle,
+               u.Country, u.PhoneNumber, u.Status AS AccountStatus, f.ProfessionalTitle,
                f.Biography, f.YearsOfExperience, f.PortfolioURL, f.IsAvailable,
                dbo.fn_CalculateFreelancerRating(f.FreelancerID) AS AverageRating
         FROM dbo.Freelancer AS f
@@ -239,7 +239,8 @@ def upsert_freelancer_skill(freelancer_id, skill_id, proficiency_level, years_of
         raise ValueError("Choose a valid proficiency level.")
 
     def save_skill(cursor):
-        cursor.execute("SELECT 1 FROM dbo.AISkill WHERE SkillID = ? AND IsActive = 1;", skill_id)
+        cursor.execute("SELECT 1 FROM dbo.AISkill AS s INNER JOIN dbo.AICategory AS c ON c.CategoryID = s.CategoryID "
+        "WHERE s.SkillID = ? AND s.IsActive = 1 AND c.IsActive = 1;", skill_id)
         if cursor.fetchone() is None:
             raise db.DatabaseError("Selected skill is not available.")
 

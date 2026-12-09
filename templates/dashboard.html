@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Dashboard - freelancer.lk{% endblock %}
+{% block title %}Dashboard · freelancer.lk{% endblock %}
 {% block body_class %} flk-page{% endblock %}
 {% block content %}
 {% set is_freelancer = current_user.RoleName == "Freelancer" %}
@@ -141,7 +141,7 @@
             <article class="flk-card flk-stack">
                 <div class="flk-service-foot" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
-                        <h3 style="margin: 0;"><a class="flk-freelancer" href="{{ url_for('project_detail', project_id=prop.ProjectID) }}">{{ prop.ProjectTitle }}</a></h3>
+                        <h3 style="margin: 0;">{% if prop.IsPublic or prop.IsAssigned %}<a class="flk-freelancer" href="{{ url_for('project_detail', project_id=prop.ProjectID) }}">{{ prop.ProjectTitle }}</a>{% else %}{{ prop.ProjectTitle }}{% endif %}</h3>
                         <p class="flk-muted" style="margin: 0.25rem 0 0;">Client: {{ prop.ClientName }} · Bid USD {{ "%.2f"|format(prop.ProposedAmount) }} · {{ prop.EstimatedDeliveryDays }} days</p>
                     </div>
                     <span class="flk-status-pill">{{ prop.Status }}</span>
@@ -208,7 +208,7 @@
             <article class="flk-card flk-stack">
                 <div class="flk-service-foot" style="margin-top: 0; padding-top: 0; border-top: 0;">
                     <div>
-                        <h3 style="margin: 0;"><a class="flk-freelancer" href="{{ url_for('service_detail', service_id=item.ServiceID) }}">{{ item.ServiceTitle }}</a></h3>
+                        <h3 style="margin: 0;">{% if item.IsPublic %}<a class="flk-freelancer" href="{{ url_for('service_detail', service_id=item.ServiceID) }}">{{ item.ServiceTitle }}</a>{% else %}{{ item.ServiceTitle }}{% endif %}</h3>
                         <p class="flk-muted" style="margin: 0.25rem 0 0;">Builder: {{ item.FreelancerName }} · USD {{ "%.2f"|format(item.RequestedAmount) }} · {{ item.RequestedDeliveryDays }} days</p>
                     </div>
                     <span class="flk-status-pill">{{ item.Status }}</span>

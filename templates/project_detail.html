@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ project.Title }} - freelancer.lk{% endblock %}
+{% block title %}{{ project.Title }} · freelancer.lk{% endblock %}
 {% block body_class %} flk-page{% endblock %}
 {% block content %}
 <section class="flk-page-hero flk-page-hero-compact" aria-labelledby="project-detail-title">
@@ -54,7 +54,7 @@
         <h2>Assignment &amp; workflow</h2>
         <p style="margin: 0;">
             Assigned builder:
-            <a class="flk-freelancer" href="{{ url_for('public_profile', freelancer_id=project.FreelancerID) }}">{{ project.FreelancerName }}</a> ·
+            {% if is_staff or project.AssignedFreelancerAccountStatus == 'Active' %}<a class="flk-freelancer" href="{{ url_for('public_profile', freelancer_id=project.FreelancerID) }}">{{ project.FreelancerName }}</a>{% else %}{{ project.FreelancerName }}{% endif %} ·
             Agreed amount: <strong>USD {{ "%.2f"|format(project.AgreedAmount) }}</strong> ·
             Assignment status: <strong>{{ project.AssignmentStatus }}</strong> ·
             Due: {{ project.DueAt.strftime('%Y-%m-%d %H:%M') if project.DueAt else '' }} UTC
@@ -108,7 +108,7 @@
     </section>
     {% endif %}
 
-    {% if project.ProjectType == 'Posted' and project.Status == 'Open' %}
+    {% if is_public_open %}
         {% if not current_user %}
         <section class="flk-card flk-stack">
             <h2>Want to bid on this brief?</h2>
@@ -140,7 +140,7 @@
                 <div class="flk-split-fields">
                     <div class="flk-field">
                         <label for="proposed_amount">Bid amount (USD)</label>
-                        <input class="flk-input" id="proposed_amount" name="proposed_amount" type="number" min="0.01" step="0.01" required value="{{ '%.2f'|format(project.Budget) }}">
+                        <input class="flk-input" id="proposed_amount" name="proposed_amount" type="number" min="0.01" max="9999999999.99" step="0.01" required value="{{ '%.2f'|format(project.Budget) }}">
                     </div>
                     <div class="flk-field">
                         <label for="estimated_delivery_days">Estimated delivery (days)</label>
@@ -167,7 +167,7 @@
         <article class="flk-card flk-stack">
             <div class="flk-service-foot" style="margin-top: 0; padding-top: 0; border-top: 0;">
                 <div>
-                    <a class="flk-freelancer" href="{{ url_for('public_profile', freelancer_id=prop.FreelancerID) }}">{{ prop.FreelancerName }}</a>
+                    {% if is_staff or prop.FreelancerAccountStatus == 'Active' %}<a class="flk-freelancer" href="{{ url_for('public_profile', freelancer_id=prop.FreelancerID) }}">{{ prop.FreelancerName }}</a>{% else %}{{ prop.FreelancerName }}{% endif %}
                     {% if prop.ProfessionalTitle %} · <span class="flk-muted">{{ prop.ProfessionalTitle }}</span>{% endif %}
                     {% if prop.AverageRating is not none %} · ★ {{ "%.2f"|format(prop.AverageRating) }}{% endif %}
                 </div>
@@ -221,7 +221,7 @@
                         <td>
                             {% if m.SkillMatchPercent is not none %}{{ "%.0f"|format(m.SkillMatchPercent) }}% ({{ m.MatchedSkills }}/{{ m.TotalSkills }}){% else %}Eligible{% endif %}
                         </td>
-                        <td>{% if m.AverageRating is not none %}★ {{ "%.2f"|format(m.AverageRating) }}{% else %}-{% endif %}</td>
+                        <td>{% if m.AverageRating is not none %}★ {{ "%.2f"|format(m.AverageRating) }}{% else %}—{% endif %}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -257,7 +257,7 @@
         {% if is_owner_client and project.AssignmentStatus == 'Active' and payment_summary and payment_summary.OutstandingBalance > 0 %}
         <form method="post" action="{{ url_for('record_payment', assignment_id=project.AssignmentID) }}" class="flk-card flk-form-stack">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <h3>Record payment</h3>
+            <h3>Record simulated payment (demo only — no real money)</h3>
             <div class="flk-split-fields">
                 <div class="flk-field">
                     <label for="amount">Amount (USD)</label>
@@ -272,8 +272,8 @@
                     </select>
                 </div>
                 <div class="flk-field">
-                    <label for="transaction_reference">Reference (optional)</label>
-                    <input class="flk-input" id="transaction_reference" name="transaction_reference" maxlength="100" placeholder="Auto-generated if blank">
+                    <label for="transaction_reference">Transaction reference</label>
+                    <input class="flk-input" id="transaction_reference" name="transaction_reference" value="{{ payment_reference }}" readonly>
                 </div>
             </div>
             <div class="flk-form-actions">
@@ -318,13 +318,13 @@
         <form method="post" action="{{ url_for('submit_review', assignment_id=project.AssignmentID) }}" class="flk-form-stack">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="flk-field">
-                <label for="rating">Rating (1-5)</label>
+                <label for="rating">Rating (1–5)</label>
                 <select class="flk-select" id="rating" name="rating" required>
-                    <option value="5">5 - Excellent</option>
-                    <option value="4">4 - Good</option>
-                    <option value="3">3 - Satisfactory</option>
-                    <option value="2">2 - Needs improvement</option>
-                    <option value="1">1 - Poor</option>
+                    <option value="5">5 — Excellent</option>
+                    <option value="4">4 — Good</option>
+                    <option value="3">3 — Satisfactory</option>
+                    <option value="2">2 — Needs improvement</option>
+                    <option value="1">1 — Poor</option>
                 </select>
             </div>
             <div class="flk-field">
@@ -399,7 +399,7 @@
                 <tbody>
                     {% for h in history %}
                     <tr>
-                        <td>{{ h.PreviousStatus or "-" }}</td>
+                        <td>{{ h.PreviousStatus or "—" }}</td>
                         <td><strong>{{ h.NewStatus }}</strong></td>
                         <td>{{ h.ChangedByName or "System" }}</td>
                         <td>{{ h.ChangedAt.strftime('%Y-%m-%d %H:%M:%S') }}</td>

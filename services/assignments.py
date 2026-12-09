@@ -1,5 +1,3 @@
-import secrets
-
 import db
 
 VALID_PAYMENT_METHODS = ("Card", "BankTransfer", "DigitalWallet")
@@ -46,15 +44,13 @@ def list_assignment_payments(assignment_id):
     )
 
 
-def record_payment(assignment_id, client_user_id, amount, payment_method, transaction_reference=None):
+def record_payment(assignment_id, client_user_id, amount, payment_method, transaction_reference):
     if payment_method not in VALID_PAYMENT_METHODS:
         raise ValueError("Choose Card, BankTransfer, or DigitalWallet.")
 
-    ref = (
-        transaction_reference.strip()
-        if transaction_reference and transaction_reference.strip()
-        else f"SIM-{assignment_id}-{secrets.token_hex(4).upper()}"
-    )
+    ref = (transaction_reference or "").strip()
+    if not ref or len(ref.encode("utf-16-le")) // 2 > 100:
+        raise ValueError("A valid transaction reference is required.")
 
     def run_payment(cursor):
         return db.fetch_proc_one(

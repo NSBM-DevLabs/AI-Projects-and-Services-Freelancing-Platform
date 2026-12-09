@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Post a project brief - freelancer.lk{% endblock %}
+{% block title %}Post a project brief · freelancer.lk{% endblock %}
 {% block body_class %} flk-page{% endblock %}
 {% block content %}
 <section class="flk-page-hero flk-page-hero-compact" aria-labelledby="project-form-title">
@@ -11,6 +11,12 @@
 </section>
 
 <section class="flk-card flk-form-card">
+    {% set requirement_titles = request.form.getlist('requirement_title') %}
+    {% set requirement_descriptions = request.form.getlist('requirement_description') %}
+    {% set requirement_mandatory = request.form.getlist('requirement_mandatory') %}
+    {% set skill_ids = request.form.getlist('skill_id') %}
+    {% set skill_proficiencies = request.form.getlist('skill_proficiency') %}
+    {% set skill_mandatory = request.form.getlist('skill_mandatory') %}
     <form method="post" class="flk-form-stack" data-project-form>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="flk-field">
@@ -29,7 +35,7 @@
         <div class="flk-split-fields">
             <div class="flk-field">
                 <label for="budget">Budget (USD)</label>
-                <input class="flk-input" id="budget" name="budget" type="number" min="0.01" max="9999999.99" step="0.01" required value="{{ request.form.get('budget', '') }}">
+                <input class="flk-input" id="budget" name="budget" type="number" min="0.01" max="9999999999.99" step="0.01" required value="{{ request.form.get('budget', '') }}">
             </div>
             <div class="flk-field">
                 <label for="deadline">Deadline (UTC)</label>
@@ -48,14 +54,14 @@
                 <legend>Requirement {{ index + 1 }}</legend>
                 <div class="flk-field">
                     <label for="req-title-{{ index }}">Title</label>
-                    <input class="flk-input" id="req-title-{{ index }}" name="requirement_title" maxlength="200">
+                    <input class="flk-input" id="req-title-{{ index }}" name="requirement_title" maxlength="200" value="{{ requirement_titles[index] if index < requirement_titles|length else '' }}">
                 </div>
                 <div class="flk-field">
                     <label for="req-desc-{{ index }}">Details</label>
-                    <textarea class="flk-textarea" id="req-desc-{{ index }}" name="requirement_description" rows="2" maxlength="2000"></textarea>
+                    <textarea class="flk-textarea" id="req-desc-{{ index }}" name="requirement_description" rows="2" maxlength="2000">{{ requirement_descriptions[index] if index < requirement_descriptions|length else '' }}</textarea>
                 </div>
                 <label class="flk-checkbox-row">
-                    <input class="uk-checkbox" type="checkbox" name="requirement_mandatory" value="{{ index }}" checked>
+                    <input class="uk-checkbox" type="checkbox" name="requirement_mandatory" value="{{ index }}" {% if request.method != 'POST' or index|string in requirement_mandatory %}checked{% endif %}>
                     <span>Mandatory requirement</span>
                 </label>
                 {% if index > 0 %}
@@ -77,7 +83,7 @@
                         <select class="flk-select" id="skill-{{ index }}" name="skill_id">
                             <option value="">None</option>
                             {% for sk in skills %}
-                            <option value="{{ sk.SkillID }}">{{ sk.SkillName }} ({{ sk.CategoryName }})</option>
+                            <option value="{{ sk.SkillID }}" {% if index < skill_ids|length and skill_ids[index] == sk.SkillID|string %}selected{% endif %}>{{ sk.SkillName }} ({{ sk.CategoryName }})</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -85,13 +91,13 @@
                         <label for="prof-{{ index }}">Minimum proficiency</label>
                         <select class="flk-select" id="prof-{{ index }}" name="skill_proficiency">
                             {% for level in proficiency_levels %}
-                            <option value="{{ level }}">{{ level }}</option>
+                            <option value="{{ level }}" {% if index < skill_proficiencies|length and skill_proficiencies[index] == level %}selected{% endif %}>{{ level }}</option>
                             {% endfor %}
                         </select>
                     </div>
                 </div>
                 <label class="flk-checkbox-row">
-                    <input class="uk-checkbox" type="checkbox" name="skill_mandatory" value="{{ index }}" checked>
+                    <input class="uk-checkbox" type="checkbox" name="skill_mandatory" value="{{ index }}" {% if request.method != 'POST' or index|string in skill_mandatory %}checked{% endif %}>
                     <span>Mandatory skill</span>
                 </label>
                 {% if index > 0 %}
