@@ -4,7 +4,7 @@
 {% block content %}
 <section class="page-header page-header-small" aria-labelledby="project-detail-title">
     <div class="page-header-inner">
-        <a class="back-link" href="{{ url_for('projects') }}">Open briefs</a>
+        <a class="back-link" href="{{ url_for('projects') }}">Open projects</a>
         <div class="card-top" style="justify-content: flex-start; margin-bottom: 0.65rem;">
             <span class="category-badge">{{ project.CategoryName }}</span>
             <span class="status-badge">{{ project.ProjectType }}</span>
@@ -13,7 +13,7 @@
         <h1 id="project-detail-title">{{ project.Title }}</h1>
         <div class="meta-row">
             <span>Client: {{ project.OrganizationName or project.ClientName }}</span>
-            <span>· Budget: Rs. {{ "%.2f"|format(project.Budget) }}</span>
+            <span>· Budget: LKR {{ "%.2f"|format(project.Budget) }}</span>
             <span>· Deadline: {{ project.Deadline.strftime('%Y-%m-%d %H:%M') if project.Deadline else '' }} UTC</span>
         </div>
         <p class="page-subtitle pre-lines">{{ project.Description }}</p>
@@ -53,9 +53,9 @@
     <section class="box stack-list">
         <h2>Assignment &amp; workflow</h2>
         <p style="margin: 0;">
-            Assigned builder:
-            <a class="user-link" href="{{ url_for('public_profile', freelancer_id=project.FreelancerID) }}">{{ project.FreelancerName }}</a> ·
-            Agreed amount: <strong>Rs. {{ "%.2f"|format(project.AgreedAmount) }}</strong> ·
+            Assigned freelancer:
+            {% if is_staff or project.AssignedFreelancerAccountStatus == 'Active' %}<a class="user-link" href="{{ url_for('public_profile', freelancer_id=project.FreelancerID) }}">{{ project.FreelancerName }}</a>{% else %}{{ project.FreelancerName }}{% endif %} ·
+            Agreed amount: <strong>LKR {{ "%.2f"|format(project.AgreedAmount) }}</strong> ·
             Assignment status: <strong>{{ project.AssignmentStatus }}</strong> ·
             Due: {{ project.DueAt.strftime('%Y-%m-%d %H:%M') if project.DueAt else '' }} UTC
         </p>
@@ -79,23 +79,37 @@
                 <button class="btn btn-green" type="submit" name="new_status" value="Submitted">Submit work for review</button>
             </form>
             {% endif %}
-            {% if is_owner_client and project.Status == 'Submitted' %}
+            {% if is_owner_client and project.Status == 'Submitted' and project.AssignmentStatus == 'Active' %}
+            {% if payment_summary and payment_summary.TotalPaid == project.AgreedAmount %}
             <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="btn btn-green" type="submit" name="new_status" value="Completed">Approve &amp; complete</button>
             </form>
+            {% endif %}
             <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="btn btn-outline" type="submit" name="new_status" value="InProgress">Request revisions</button>
             </form>
             {% endif %}
-            {% if is_owner_client and project.Status in ('Assigned', 'InProgress', 'Submitted') %}
+            {% if is_owner_client and project.AssignmentStatus == 'Active' and project.Status in ('Assigned', 'InProgress', 'Submitted') and payment_summary and payment_summary.TotalPaid == 0 %}
             <form method="post" action="{{ url_for('update_project_status', project_id=project.ProjectID) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="btn btn-red" type="submit" name="new_status" value="Cancelled">Cancel project</button>
             </form>
             {% endif %}
         </div>
+        {% if is_owner_client and project.AssignmentStatus == 'Active' and project.Status in ('Assigned', 'InProgress', 'Submitted') %}
+            {% if not payment_summary or payment_summary.TotalPaid is none %}
+            <p class="muted-text">Payment information is unavailable. Completion and cancellation require a verified payment balance.</p>
+            {% else %}
+                {% if project.Status == 'Submitted' and payment_summary.TotalPaid != project.AgreedAmount %}
+                <p class="muted-text">Full payment is required before project completion.</p>
+                {% endif %}
+                {% if payment_summary.TotalPaid != 0 %}
+                <p class="muted-text">Completed payments must be refunded before cancellation.</p>
+                {% endif %}
+            {% endif %}
+        {% endif %}
     </section>
     {% elif is_owner_client and project.Status == 'Open' %}
     <section class="box stack-list">
@@ -108,11 +122,11 @@
     </section>
     {% endif %}
 
-    {% if project.ProjectType == 'Posted' and project.Status == 'Open' %}
+    {% if is_public_open %}
         {% if not current_user %}
         <section class="box stack-list">
-            <h2>Want to bid on this brief?</h2>
-            <p class="muted-text" style="margin: 0;">Log in as a builder to submit a proposal.</p>
+            <h2>Want to submit a proposal?</h2>
+            <p class="muted-text" style="margin: 0;">Log in as a freelancer to submit a proposal.</p>
             <div class="form-buttons" style="margin-top: 0;">
                 <a class="btn btn-green" href="{{ url_for('login', next=url_for('project_detail', project_id=project.ProjectID)) }}">Log in to submit proposal</a>
             </div>
@@ -122,7 +136,7 @@
             <h2>Your proposal</h2>
             {% if my_proposal %}
             <p style="margin: 0;">
-                Proposed: <strong>Rs. {{ "%.2f"|format(my_proposal.ProposedAmount) }}</strong> ·
+                Proposed: <strong>LKR {{ "%.2f"|format(my_proposal.ProposedAmount) }}</strong> ·
                 {{ my_proposal.EstimatedDeliveryDays }} days ·
                 Status: <strong>{{ my_proposal.Status }}</strong>
             </p>
@@ -139,17 +153,17 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="two-col-fields">
                     <div class="form-group">
-                        <label for="proposed_amount">Bid amount (Rs.)</label>
-                        <input class="input-box" id="proposed_amount" name="proposed_amount" type="number" min="0.01" step="0.01" required value="{{ '%.2f'|format(project.Budget) }}">
+                        <label for="proposed_amount">Proposed amount (LKR)</label>
+                        <input class="input-box" id="proposed_amount" name="proposed_amount" type="number" min="0.01" max="9999999999.99" step="0.01" required value="{{ request.form.get('proposed_amount', '%.2f'|format(project.Budget)) }}">
                     </div>
                     <div class="form-group">
                         <label for="estimated_delivery_days">Estimated delivery (days)</label>
-                        <input class="input-box" id="estimated_delivery_days" name="estimated_delivery_days" type="number" min="1" max="365" step="1" required value="7">
+                        <input class="input-box" id="estimated_delivery_days" name="estimated_delivery_days" type="number" min="1" max="365" step="1" required value="{{ request.form.get('estimated_delivery_days', '7') }}">
                     </div>
                 </div>
                 <div class="form-group">
                     <label for="cover_letter">Cover letter / technical approach</label>
-                    <textarea class="text-area" id="cover_letter" name="cover_letter" rows="4" maxlength="4000" required></textarea>
+                    <textarea class="text-area" id="cover_letter" name="cover_letter" rows="4" maxlength="4000" required>{{ request.form.get('cover_letter', '') }}</textarea>
                 </div>
                 <div class="form-buttons">
                     <button class="btn btn-green" type="submit">Submit proposal</button>
@@ -167,20 +181,24 @@
         <article class="box stack-list">
             <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
                 <div>
-                    <a class="user-link" href="{{ url_for('public_profile', freelancer_id=prop.FreelancerID) }}">{{ prop.FreelancerName }}</a>
+                    {% if is_staff or prop.FreelancerAccountStatus == 'Active' %}<a class="user-link" href="{{ url_for('public_profile', freelancer_id=prop.FreelancerID) }}">{{ prop.FreelancerName }}</a>{% else %}{{ prop.FreelancerName }}{% endif %}
                     {% if prop.ProfessionalTitle %} · <span class="muted-text">{{ prop.ProfessionalTitle }}</span>{% endif %}
                     {% if prop.AverageRating is not none %} · ★ {{ "%.2f"|format(prop.AverageRating) }}{% endif %}
                 </div>
-                <span><strong>Rs. {{ "%.2f"|format(prop.ProposedAmount) }}</strong> · {{ prop.EstimatedDeliveryDays }} days · <span class="status-badge">{{ prop.Status }}</span></span>
+                <span><strong>LKR {{ "%.2f"|format(prop.ProposedAmount) }}</strong> · {{ prop.EstimatedDeliveryDays }} days · <span class="status-badge">{{ prop.Status }}</span></span>
             </div>
             <p class="pre-lines" style="margin: 0;">{{ prop.CoverLetter }}</p>
             {% if is_owner_client and project.Status == 'Open' and prop.Status == 'Pending' %}
             <div class="form-buttons" style="margin-top: 0;">
+                {% if prop.FreelancerAccountStatus == 'Active' %}
                 <form method="post" action="{{ url_for('accept_proposal', proposal_id=prop.ProposalID) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="project_id" value="{{ project.ProjectID }}">
                     <button type="submit" class="btn btn-green">Accept proposal</button>
                 </form>
+                {% else %}
+                <p class="muted-text">Cannot accept: freelancer account is not active.</p>
+                {% endif %}
                 <form method="post" action="{{ url_for('reject_proposal', proposal_id=prop.ProposalID) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="project_id" value="{{ project.ProjectID }}">
@@ -195,15 +213,18 @@
     </section>
     {% endif %}
 
-    {% if (is_owner_client or is_staff) and matching_freelancers %}
+    {% if (is_owner_client or is_staff) and is_public_open %}
     <section class="box stack-list">
-        <h2>Matched builders (by required skills)</h2>
+        <h2>Matched freelancers (by required skills)</h2>
+        {% if matching_unavailable %}
+        <p class="muted-text" role="status">Freelancer matching is temporarily unavailable. Please try again.</p>
+        {% elif matching_freelancers %}
         <div class="table-box">
             <table>
                 <thead>
                     <tr>
                         <th>Rank</th>
-                        <th>Builder</th>
+                        <th>Freelancer</th>
                         <th>Experience</th>
                         <th>Skill match</th>
                         <th>Rating</th>
@@ -227,6 +248,9 @@
                 </tbody>
             </table>
         </div>
+        {% else %}
+        <p class="muted-text">No matching freelancers found.</p>
+        {% endif %}
     </section>
     {% endif %}
 
@@ -237,19 +261,19 @@
         <div class="stats-grid">
             <div class="stat-box">
                 <p class="stat-title">Agreed amount</p>
-                <p class="stat-number">Rs. {{ "%.2f"|format(payment_summary.AgreedAmount) }}</p>
+                <p class="stat-number">LKR {{ "%.2f"|format(payment_summary.AgreedAmount) }}</p>
             </div>
             <div class="stat-box">
                 <p class="stat-title">Total paid</p>
-                <p class="stat-number">Rs. {{ "%.2f"|format(payment_summary.TotalPaid) }}</p>
+                <p class="stat-number">LKR {{ "%.2f"|format(payment_summary.TotalPaid) }}</p>
             </div>
             <div class="stat-box">
                 <p class="stat-title">Outstanding balance</p>
-                <p class="stat-number">Rs. {{ "%.2f"|format(payment_summary.OutstandingBalance) }}</p>
+                <p class="stat-number">LKR {{ "%.2f"|format(payment_summary.OutstandingBalance) }}</p>
             </div>
             <div class="stat-box">
                 <p class="stat-title">Platform commission (10%)</p>
-                <p class="stat-number">Rs. {{ "%.2f"|format(payment_summary.PlatformCommission) }}</p>
+                <p class="stat-number">LKR {{ "%.2f"|format(payment_summary.PlatformCommission) }}</p>
             </div>
         </div>
         {% endif %}
@@ -257,10 +281,10 @@
         {% if is_owner_client and project.AssignmentStatus == 'Active' and payment_summary and payment_summary.OutstandingBalance > 0 %}
         <form method="post" action="{{ url_for('record_payment', assignment_id=project.AssignmentID) }}" class="box form-list">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <h3>Record payment</h3>
+            <h3>Record simulated payment (demo only - no real money)</h3>
             <div class="two-col-fields">
                 <div class="form-group">
-                    <label for="amount">Amount (Rs.)</label>
+                    <label for="amount">Amount (LKR)</label>
                     <input class="input-box" id="amount" name="amount" type="number" min="0.01" max="{{ '%.2f'|format(payment_summary.OutstandingBalance) }}" step="0.01" required value="{{ '%.2f'|format(payment_summary.OutstandingBalance) }}">
                 </div>
                 <div class="form-group">
@@ -272,8 +296,8 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="transaction_reference">Reference (optional)</label>
-                    <input class="input-box" id="transaction_reference" name="transaction_reference" maxlength="100" placeholder="Auto-generated if blank">
+                    <label for="transaction_reference">Transaction reference</label>
+                    <input class="input-box" id="transaction_reference" name="transaction_reference" value="{{ payment_reference }}" readonly>
                 </div>
             </div>
             <div class="form-buttons">
@@ -299,7 +323,7 @@
                     <tr>
                         <td>{{ py.TransactionReference }}</td>
                         <td>{{ py.PaymentMethod }}</td>
-                        <td>Rs. {{ "%.2f"|format(py.Amount) }}</td>
+                        <td>LKR {{ "%.2f"|format(py.Amount) }}</td>
                         <td><span class="status-badge">{{ py.Status }}</span></td>
                         <td>{{ (py.RefundedAt or py.PaidAt or py.CreatedAt).strftime('%Y-%m-%d %H:%M') }}</td>
                     </tr>

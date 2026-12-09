@@ -1,7 +1,7 @@
-from contextlib import closing
 import os
+import re
 
-from flask import g
+from flask import current_app, g
 from dotenv import load_dotenv
 
 try:
@@ -22,18 +22,20 @@ def is_db_error(exc):
 
 def format_db_error(exc):
     raw = str(exc)
+    code_match = re.search(r"\((\d{3,6})\)\s*\(SQL", raw)
+    code = int(code_match.group(1)) if code_match else None
 
-    if "40613" in raw:
-        return "Database 'AIFreelanceDB' is unavailable. The Azure SQL database may be paused, restarting, or have access restrictions."
-    if "18456" in raw:
-        return "Database login failed. Check the Azure SQL username and password."
-    if "4060" in raw:
-        return "The configured database could not be opened. Check DB_NAME and database permissions."
+    if code is not None and 50000 <= code <= 51999:
+        msg_match = re.search(r"\[SQL Server\](.*?)\s*\(\d+\)", raw)
+        if msg_match and msg_match.group(1).strip():
+            return msg_match.group(1).strip()
 
-    if "[SQL Server]" in raw:
-        msg = raw.split("[SQL Server]")[-1].split("(")[0].strip()
-        if msg:
-            return msg
+    if code in (2601, 2627):
+        return "A duplicate record already exists."
+    if code == 547:
+        return "This action conflicts with existing data rules or references."
+    if code in (53, 18456, 4060, 40613):
+        return "Database connection is unavailable. Check database configuration."
     if pyodbc is not None and isinstance(exc, (pyodbc.OperationalError, pyodbc.InterfaceError)):
         return "Database connection is unavailable. Please try again shortly."
     return "Unable to complete the database operation."
@@ -47,22 +49,30 @@ def build_connection_string():
     server = os.getenv("DB_SERVER", r".\SQLEXPRESS").strip()
     database = os.getenv("DB_NAME", "AIFreelanceDB").strip()
     driver = os.getenv("DB_DRIVER", "ODBC Driver 18 for SQL Server").strip()
-    trust_cert = os.getenv("DB_TRUST_CERTIFICATE", "yes").strip().lower()
+    trust_cert = os.getenv("DB_TRUST_CERTIFICATE", "no").strip().lower()
     if trust_cert not in ("yes", "no"):
         raise RuntimeError("DB_TRUST_CERTIFICATE must be 'yes' or 'no'.")
+
     user = os.getenv("DB_USER", "").strip()
     password = os.getenv("DB_PASSWORD", "")
 
+    def wrap(val):
+        return "{" + val.replace("}", "}}") + "}"
+
     parts = [
-        f"DRIVER={{{driver}}}",
-        f"SERVER={{{server}}}",
-        f"DATABASE={{{database}}}",
+        f"DRIVER={wrap(driver)}",
+        f"SERVER={wrap(server)}",
+        f"DATABASE={wrap(database)}",
     ]
+
     if user:
-        parts.append(f"UID={{{user}}}")
-        parts.append(f"PWD={{{password}}}")
+        if not password:
+            raise RuntimeError("DB_PASSWORD must be set when DB_USER is provided.")
+        parts.append(f"UID={wrap(user)}")
+        parts.append(f"PWD={wrap(password)}")
     else:
         parts.append("Trusted_Connection=yes")
+
     parts.extend(["Encrypt=yes", f"TrustServerCertificate={trust_cert}"])
     return ";".join(parts) + ";"
 
@@ -70,8 +80,14 @@ def build_connection_string():
 def get_db():
     if "db" not in g:
         if pyodbc is None:
-            raise RuntimeError("pyodbc is not installed.")
-        timeout = int(os.getenv("DB_CONNECTION_TIMEOUT", "5").strip())
+            raise RuntimeError("pyodbc is not installed. Check requirements.txt.")
+        raw_timeout = os.getenv("DB_CONNECTION_TIMEOUT", "5").strip()
+        try:
+            timeout = int(raw_timeout)
+        except ValueError:
+            raise RuntimeError("DB_CONNECTION_TIMEOUT must be a positive integer.")
+        if timeout <= 0:
+            raise RuntimeError("DB_CONNECTION_TIMEOUT must be a positive integer.")
         g.db = pyodbc.connect(build_connection_string(), timeout=timeout, autocommit=False)
     return g.db
 
@@ -81,8 +97,12 @@ def close_db(error=None):
     if conn is not None:
         try:
             conn.rollback()
-        finally:
+        except Exception:
+            current_app.logger.warning("Database rollback failed during cleanup.")
+        try:
             conn.close()
+        except Exception:
+            current_app.logger.warning("Database connection could not be closed.")
 
 
 def init_app(app):
@@ -92,6 +112,8 @@ def init_app(app):
 def get_db_or_raise():
     try:
         return get_db()
+    except RuntimeError as exc:
+        raise DatabaseError(str(exc))
     except Exception as exc:
         if is_db_error(exc):
             raise DatabaseError(format_db_error(exc))
@@ -112,28 +134,43 @@ def _row_to_dict(cursor, row):
     return dict(zip(cols, row))
 
 
-def fetch_all(sql, *params):
+def _close_cursor(cursor):
+    try:
+        cursor.close()
+    except Exception:
+        current_app.logger.warning("Database cursor could not be closed.")
+        return False
+    return True
+
+
+def _fetch(sql, params, many):
     conn = get_db_or_raise()
-    with closing(conn.cursor()) as cursor:
-        try:
-            cursor.execute(sql, *params)
+    cursor = None
+    discard_connection = False
+    try:
+        cursor = conn.cursor()
+        cursor.execute(sql, *params)
+        if many:
             return _rows_to_dicts(cursor, cursor.fetchall())
-        except Exception as exc:
-            if is_db_error(exc):
-                raise DatabaseError(format_db_error(exc))
-            raise
+        return _row_to_dict(cursor, cursor.fetchone())
+    except Exception as exc:
+        if is_db_error(exc):
+            discard_connection = True
+            raise DatabaseError(format_db_error(exc)) from exc
+        raise
+    finally:
+        if cursor is not None and not _close_cursor(cursor):
+            discard_connection = True
+        if discard_connection:
+            close_db()
+
+
+def fetch_all(sql, *params):
+    return _fetch(sql, params, many=True)
 
 
 def fetch_one(sql, *params):
-    conn = get_db_or_raise()
-    with closing(conn.cursor()) as cursor:
-        try:
-            cursor.execute(sql, *params)
-            return _row_to_dict(cursor, cursor.fetchone())
-        except Exception as exc:
-            if is_db_error(exc):
-                raise DatabaseError(format_db_error(exc))
-            raise
+    return _fetch(sql, params, many=False)
 
 
 def fetch_proc_all(cursor, sql, *params):
@@ -160,22 +197,35 @@ def fetch_scalar(cursor, sql, *params):
 
 def run_transaction(callback, session_user_id=None):
     conn = get_db_or_raise()
-    with closing(conn.cursor()) as cursor:
+    cursor = None
+    discard_connection = False
+    try:
+        cursor = conn.cursor()
+        if session_user_id is not None:
+            cursor.execute("EXEC sys.sp_set_session_context @key = N'UserID', @value = ?", session_user_id)
+        result = callback(cursor)
+        if session_user_id is not None:
+            cursor.execute("EXEC sys.sp_set_session_context @key = N'UserID', @value = NULL")
+        conn.commit()
+        return result
+    except Exception as exc:
+        discard_connection = cursor is None or is_db_error(exc)
         try:
-            if session_user_id is not None:
-                cursor.execute("EXEC sys.sp_set_session_context @key = N'UserID', @value = ?", session_user_id)
-            result = callback(cursor)
-            if session_user_id is not None:
+            conn.rollback()
+            if session_user_id is not None and cursor is not None:
                 cursor.execute("EXEC sys.sp_set_session_context @key = N'UserID', @value = NULL")
-            conn.commit()
-            return result
-        except Exception as exc:
-            try:
-                conn.rollback()
-            except Exception:
-                pass
-            if isinstance(exc, DatabaseError):
-                raise
-            if is_db_error(exc):
-                raise DatabaseError(format_db_error(exc))
+                conn.commit()
+        except Exception:
+            # Never commit after a failed rollback or reuse an uncertain connection.
+            discard_connection = True
+            current_app.logger.warning("Database transaction cleanup failed.")
+        if isinstance(exc, DatabaseError):
             raise
+        if is_db_error(exc):
+            raise DatabaseError(format_db_error(exc)) from exc
+        raise
+    finally:
+        if cursor is not None and not _close_cursor(cursor):
+            discard_connection = True
+        if discard_connection:
+            close_db()

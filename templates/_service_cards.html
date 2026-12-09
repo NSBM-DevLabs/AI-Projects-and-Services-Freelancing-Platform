@@ -19,11 +19,11 @@
                             <a class="user-link" href="{{ url_for('public_profile', freelancer_id=service.FreelancerID) }}">{{ service.FreelancerName }}</a>
                             <span class="meta-text">{{ service.DeliveryDays }} {{ 'day' if service.DeliveryDays == 1 else 'days' }}</span>
                         </div>
-                        <span class="price-text">Rs. {{ "%.2f"|format(service.Price) }}</span>
+                        <span class="price-text">LKR {{ "%.2f"|format(service.Price) }}</span>
                     </div>
 
                     <a class="btn btn-blue full-btn" href="{{ url_for('service_detail', service_id=service.ServiceID) }}"
-                       aria-label="View service: {{ service.Title }}">View package</a>
+                       aria-label="View service: {{ service.Title }}">View service</a>
                 </article>
             {% else %}
                 <article class="uk-card panel gig-card stack">
@@ -38,7 +38,7 @@
                     </p>
                     <div class="gig-card-meta">
                         <a href="{{ url_for('public_profile', freelancer_id=service.FreelancerID) }}">{{ service.FreelancerName }}</a>
-                        <span><strong>Rs. {{ "%.2f"|format(service.Price) }}</strong></span>
+                        <span><strong>LKR {{ "%.2f"|format(service.Price) }}</strong></span>
                     </div>
                 </article>
             {% endif %}
@@ -46,11 +46,11 @@
     </div>
 {% else %}
     <div class="{% if request.endpoint == 'services' %}empty-box{% else %}panel muted{% endif %}" role="status">
-        <p>No matching packages found. Try clearing your filters or check open project briefs.</p>
+        <p>No matching services found. Try clearing your filters or check open projects.</p>
         {% if request.endpoint == 'services' %}
         <div class="empty-buttons">
             <a class="btn btn-blue" href="{{ url_for('services') }}">Reset filters</a>
-            <a class="btn btn-orange" href="{{ url_for('projects') }}">Browse briefs</a>
+            <a class="btn btn-orange" href="{{ url_for('projects') }}">Browse projects</a>
         </div>
         {% endif %}
     </div>

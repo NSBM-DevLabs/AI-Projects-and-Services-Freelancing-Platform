@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Open Briefs - freelancer.lk{% endblock %}
+{% block title %}Open Projects - freelancer.lk{% endblock %}
 {% block body_class %} inner-page{% endblock %}
 {% block content %}
 <section class="page-header" aria-labelledby="projects-page-title">
     <div class="page-header-inner page-header-row">
         <div>
-            <h1 id="projects-page-title">Open briefs</h1>
+            <h1 id="projects-page-title">Open projects</h1>
             <p class="page-subtitle">Review client requirements, deadlines, and budgets to submit a proposal.</p>
         </div>
         {% if current_user and current_user.RoleName == 'Client' %}
-        <a class="btn btn-orange" href="{{ url_for('new_project') }}">Post a brief</a>
+        <a class="btn btn-orange" href="{{ url_for('new_project') }}">Post a project</a>
         {% endif %}
     </div>
 </section>
@@ -18,7 +18,7 @@
     <div class="filter-item filter-search">
         <label for="q">Search</label>
         <input class="input-box" id="q" name="q" type="search" maxlength="100"
-               placeholder="Search brief title or scope..." value="{{ search }}">
+               placeholder="Search project title or scope..." value="{{ search }}">
     </div>
     <div class="filter-item">
         <label for="category">Category</label>
@@ -56,20 +56,20 @@
 
             <div class="card-footer">
                 <span class="meta-text">Due {{ project.Deadline.strftime('%Y-%m-%d') if project.Deadline else '' }}</span>
-                <span class="price-text">Budget Rs. {{ "%.2f"|format(project.Budget) }}</span>
+                <span class="price-text">Budget LKR {{ "%.2f"|format(project.Budget) }}</span>
             </div>
 
             <a class="btn btn-blue full-btn" href="{{ url_for('project_detail', project_id=project.ProjectID) }}"
-               aria-label="View project: {{ project.Title }}">View brief</a>
+               aria-label="View project: {{ project.Title }}">View project</a>
         </article>
     {% endfor %}
 </div>
 {% else %}
 <div class="empty-box" role="status">
-    <p>No open briefs match your filter right now.</p>
+    <p>No open projects match your filter right now.</p>
     <div class="empty-buttons">
         <a class="btn btn-blue" href="{{ url_for('projects') }}">Reset filters</a>
-        <a class="btn btn-green" href="{{ url_for('services') }}">Browse packages</a>
+        <a class="btn btn-green" href="{{ url_for('services') }}">Browse services</a>
     </div>
 </div>
 {% endif %}

@@ -2,7 +2,7 @@
 {% block title %}{{ profile.FullName }} - freelancer.lk{% endblock %}
 {% block body_class %} inner-page{% endblock %}
 {% block content %}
-<section class="page-header page-header-small" aria-label="Builder profile">
+<section class="page-header page-header-small" aria-label="Freelancer profile">
     <div class="page-header-inner">
         <a class="back-link" href="{{ url_for('services') }}">All services</a>
     </div>
@@ -26,8 +26,8 @@
             {% if profile.AverageRating is not none %}<div><dt>Rating</dt><dd>{{ "%.2f"|format(profile.AverageRating) }}/5</dd></div>{% endif %}
         </dl>
         <div class="form-buttons" style="margin-top: 0;">
-            {% if profile.PortfolioURL %}
-            <a class="btn btn-outline" href="{{ profile.PortfolioURL }}" rel="noopener noreferrer" target="_blank">View portfolio</a>
+            {% if portfolio_url %}
+            <a class="btn btn-outline" href="{{ portfolio_url }}" rel="noopener noreferrer" target="_blank">View portfolio</a>
             {% endif %}
             {% if current_user and current_user.RoleName == 'Freelancer' and current_user.FreelancerID == request.view_args.freelancer_id %}
             <a class="btn btn-blue" href="{{ url_for('edit_profile') }}">Edit profile</a>
@@ -57,7 +57,7 @@
         </section>
 
         <section class="stack-list" aria-labelledby="profile-services">
-            <h2 id="profile-services" style="margin: 0; font-size: 1.3rem;">Active service packages</h2>
+            <h2 id="profile-services" style="margin: 0; font-size: 1.3rem;">Active services</h2>
             {% include "_service_cards.html" %}
         </section>
 

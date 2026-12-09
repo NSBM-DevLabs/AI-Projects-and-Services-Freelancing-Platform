@@ -1,5 +1,4 @@
 from contextlib import closing
-import secrets
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -126,7 +125,7 @@ def get_freelancer_profile(freelancer_id):
         """
         SELECT f.FreelancerID, f.UserID, u.FirstName, u.LastName,
                CONCAT(u.FirstName, N' ', u.LastName) AS FullName,
-               u.Country, u.Status AS AccountStatus, f.ProfessionalTitle,
+               u.Country, u.PhoneNumber, u.Status AS AccountStatus, f.ProfessionalTitle,
                f.Biography, f.YearsOfExperience, f.PortfolioURL, f.IsAvailable,
                dbo.fn_CalculateFreelancerRating(f.FreelancerID) AS AverageRating
         FROM dbo.Freelancer AS f
@@ -195,20 +194,31 @@ def upsert_freelancer_skill(freelancer_id, skill_id, proficiency_level, years_of
         raise ValueError("Choose a valid proficiency level.")
 
     def save_skill(cursor):
-        cursor.execute("SELECT 1 FROM dbo.AISkill WHERE SkillID = ? AND IsActive = 1;", skill_id)
+        cursor.execute("SELECT 1 FROM dbo.AISkill AS s INNER JOIN dbo.AICategory AS c ON c.CategoryID = s.CategoryID "
+        "WHERE s.SkillID = ? AND s.IsActive = 1 AND c.IsActive = 1;", skill_id)
         if cursor.fetchone() is None:
             raise db.DatabaseError("Selected skill is not available.")
+
         cursor.execute(
             """
             IF EXISTS (SELECT 1 FROM dbo.FreelancerSkill WHERE FreelancerID = ? AND SkillID = ?)
-                UPDATE dbo.FreelancerSkill SET ProficiencyLevel = ?, YearsOfExperience = ?
+                UPDATE dbo.FreelancerSkill
+                SET ProficiencyLevel = ?, YearsOfExperience = ?
                 WHERE FreelancerID = ? AND SkillID = ?;
             ELSE
                 INSERT INTO dbo.FreelancerSkill (FreelancerID, SkillID, ProficiencyLevel, YearsOfExperience, AddedAt)
                 VALUES (?, ?, ?, ?, SYSUTCDATETIME());
             """,
-            freelancer_id, skill_id, proficiency_level, years_of_experience,
-            freelancer_id, skill_id, freelancer_id, skill_id, proficiency_level, years_of_experience,
+            freelancer_id,
+            skill_id,
+            proficiency_level,
+            years_of_experience,
+            freelancer_id,
+            skill_id,
+            freelancer_id,
+            skill_id,
+            proficiency_level,
+            years_of_experience,
         )
 
     db.run_transaction(save_skill)
@@ -362,7 +372,7 @@ def get_service(service_id):
     return db.fetch_one(
         """
         SELECT s.ServiceID, s.FreelancerID, f.UserID AS FreelancerUserID,
-               s.CategoryID, c.CategoryName, s.Title, s.Description,
+               s.CategoryID, c.CategoryName, c.IsActive AS CategoryIsActive, s.Title, s.Description,
                s.Price, s.DeliveryDays, s.ImageURL, s.Status, s.CreatedAt,
                CONCAT(u.FirstName, N' ', u.LastName) AS FreelancerName,
                u.Status AS FreelancerAccountStatus, f.ProfessionalTitle, f.IsAvailable,
@@ -377,9 +387,7 @@ def get_service(service_id):
     )
 
 
-def create_service(freelancer_id, category_id, title, description, price, delivery_days, image_url=None):
-    clean_img = image_url.strip() if image_url and image_url.strip() else None
-
+def create_service(freelancer_id, category_id, title, description, price, delivery_days):
     def insert_service(cursor):
         cursor.execute("SELECT 1 FROM dbo.AICategory WHERE CategoryID = ? AND IsActive = 1;", category_id)
         if cursor.fetchone() is None:
@@ -391,20 +399,23 @@ def create_service(freelancer_id, category_id, title, description, price, delive
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             INSERT INTO dbo.AIService (
                 FreelancerID, CategoryID, Title, Description, Price,
-                DeliveryDays, ImageURL, Status, CreatedAt, UpdatedAt
+                DeliveryDays, Status, CreatedAt, UpdatedAt
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'Active', @Now, @Now);
+            VALUES (?, ?, ?, ?, ?, ?, 'Active', @Now, @Now);
             SELECT CONVERT(INT, SCOPE_IDENTITY());
             """,
-            freelancer_id, category_id, title.strip(), description.strip(), price, delivery_days, clean_img,
+            freelancer_id,
+            category_id,
+            title.strip(),
+            description.strip(),
+            price,
+            delivery_days,
         )
 
     return db.run_transaction(insert_service)
 
 
-def update_service(service_id, freelancer_id, category_id, title, description, price, delivery_days, image_url=None):
-    clean_img = image_url.strip() if image_url and image_url.strip() else None
-
+def update_service(service_id, freelancer_id, category_id, title, description, price, delivery_days):
     def save_service(cursor):
         cursor.execute("SELECT 1 FROM dbo.AICategory WHERE CategoryID = ? AND IsActive = 1;", category_id)
         if cursor.fetchone() is None:
@@ -413,10 +424,16 @@ def update_service(service_id, freelancer_id, category_id, title, description, p
             """
             UPDATE dbo.AIService
             SET CategoryID = ?, Title = ?, Description = ?, Price = ?,
-                DeliveryDays = ?, ImageURL = ?, UpdatedAt = SYSUTCDATETIME()
+                DeliveryDays = ?, UpdatedAt = SYSUTCDATETIME()
             WHERE ServiceID = ? AND FreelancerID = ?;
             """,
-            category_id, title.strip(), description.strip(), price, delivery_days, clean_img, service_id, freelancer_id,
+            category_id,
+            title.strip(),
+            description.strip(),
+            price,
+            delivery_days,
+            service_id,
+            freelancer_id,
         )
         if cursor.rowcount == 0:
             raise db.DatabaseError("Service listing not found for this freelancer.")
@@ -443,10 +460,11 @@ def create_service_request(client_id, service_id, requirements, requested_amount
     def insert_request(cursor):
         cursor.execute(
             """
-            SELECT s.Status, u.Status
-            FROM dbo.AIService AS s
+            SELECT s.Status, u.Status, c.IsActive
+            FROM dbo.AIService AS s WITH (HOLDLOCK)
             INNER JOIN dbo.Freelancer AS f ON f.FreelancerID = s.FreelancerID
-            INNER JOIN dbo.UserAccount AS u ON u.UserID = f.UserID
+            INNER JOIN dbo.UserAccount AS u WITH (HOLDLOCK) ON u.UserID = f.UserID
+            INNER JOIN dbo.AICategory AS c WITH (HOLDLOCK) ON c.CategoryID = s.CategoryID
             WHERE s.ServiceID = ?;
             """,
             service_id,
@@ -454,7 +472,7 @@ def create_service_request(client_id, service_id, requirements, requested_amount
         row = cursor.fetchone()
         if row is None:
             raise db.DatabaseError("Service listing does not exist.")
-        if row[0] != "Active" or row[1] != "Active":
+        if row[0] != "Active" or row[1] != "Active" or not row[2]:
             raise db.DatabaseError("This service is not currently accepting requests.")
 
         return db.fetch_scalar(
@@ -469,7 +487,11 @@ def create_service_request(client_id, service_id, requirements, requested_amount
             VALUES (?, ?, ?, ?, ?, 'Pending', @Now, @Now, NULL);
             SELECT CONVERT(INT, SCOPE_IDENTITY());
             """,
-            client_id, service_id, requirements.strip(), requested_amount, requested_delivery_days,
+            client_id,
+            service_id,
+            requirements.strip(),
+            requested_amount,
+            requested_delivery_days,
         )
 
     return db.run_transaction(insert_request)
@@ -482,7 +504,8 @@ def list_service_requests_for_freelancer(freelancer_id):
                sr.Requirements, sr.RequestedAmount, sr.RequestedDeliveryDays,
                sr.Status, sr.RequestedAt, sr.DecisionAt,
                CONCAT(cu.FirstName, N' ', cu.LastName) AS ClientName,
-               c.ClientType, c.OrganizationName, a.ProjectID
+               c.ClientType, c.OrganizationName, a.ProjectID,
+               cu.Status AS ClientAccountStatus, s.Status AS ServiceStatus
         FROM dbo.ServiceRequest AS sr
         INNER JOIN dbo.AIService AS s ON s.ServiceID = sr.ServiceID
         INNER JOIN dbo.Client AS c ON c.ClientID = sr.ClientID
@@ -501,11 +524,14 @@ def list_service_requests_for_client(client_id):
         SELECT sr.RequestID, sr.ServiceID, s.Title AS ServiceTitle, s.FreelancerID,
                sr.Requirements, sr.RequestedAmount, sr.RequestedDeliveryDays,
                sr.Status, sr.RequestedAt, sr.DecisionAt,
-               CONCAT(fu.FirstName, N' ', fu.LastName) AS FreelancerName, a.ProjectID
+               CONCAT(fu.FirstName, N' ', fu.LastName) AS FreelancerName, a.ProjectID,
+               CASE WHEN s.Status = 'Active' AND fu.Status = 'Active' AND cat.IsActive = 1
+                    THEN 1 ELSE 0 END AS IsPublic
         FROM dbo.ServiceRequest AS sr
         INNER JOIN dbo.AIService AS s ON s.ServiceID = sr.ServiceID
         INNER JOIN dbo.Freelancer AS f ON f.FreelancerID = s.FreelancerID
         INNER JOIN dbo.UserAccount AS fu ON fu.UserID = f.UserID
+        INNER JOIN dbo.AICategory AS cat ON cat.CategoryID = s.CategoryID
         LEFT JOIN dbo.Assignment AS a ON a.RequestID = sr.RequestID
         WHERE sr.ClientID = ?
         ORDER BY sr.RequestedAt DESC, sr.RequestID DESC;
@@ -565,7 +591,7 @@ def cancel_service_request(request_id, client_id):
 # Projects and proposals
 
 def _open_project_filters(category_id=None, search=None):
-    conds = ["p.ProjectType = 'Posted'", "p.Status = 'Open'", "cu.Status = 'Active'"]
+    conds = ["p.ProjectType = 'Posted'", "p.Status = 'Open'", "cu.Status = 'Active'", "c.IsActive = 1"]
     params = []
     if category_id is not None:
         conds.append("p.CategoryID = ?")
@@ -664,11 +690,17 @@ def list_freelancer_proposals(freelancer_id):
         SELECT pr.ProposalID, pr.ProjectID, p.Title AS ProjectTitle, p.Status AS ProjectStatus,
                p.Budget AS ProjectBudget, pr.CoverLetter, pr.ProposedAmount,
                pr.EstimatedDeliveryDays, pr.Status, pr.SubmittedAt, pr.DecisionAt,
-               CONCAT(cu.FirstName, N' ', cu.LastName) AS ClientName
+               CONCAT(cu.FirstName, N' ', cu.LastName) AS ClientName,
+               CASE WHEN p.ProjectType = 'Posted' AND p.Status = 'Open'
+                         AND cu.Status = 'Active' AND c.IsActive = 1
+                    THEN 1 ELSE 0 END AS IsPublic,
+               CASE WHEN a.AssignmentID IS NOT NULL THEN 1 ELSE 0 END AS IsAssigned
         FROM dbo.Proposal AS pr
         INNER JOIN dbo.Project AS p ON p.ProjectID = pr.ProjectID
         INNER JOIN dbo.Client AS cl ON cl.ClientID = p.ClientID
         INNER JOIN dbo.UserAccount AS cu ON cu.UserID = cl.UserID
+        INNER JOIN dbo.AICategory AS c ON c.CategoryID = p.CategoryID
+        LEFT JOIN dbo.Assignment AS a ON a.ProjectID = p.ProjectID AND a.FreelancerID = pr.FreelancerID
         WHERE pr.FreelancerID = ?
         ORDER BY pr.SubmittedAt DESC, pr.ProposalID DESC;
         """,
@@ -681,7 +713,8 @@ def get_project_detail(project_id):
         """
         SELECT p.ProjectID, p.ClientID, cl.UserID AS ClientUserID, p.CategoryID, c.CategoryName,
                p.Title, p.Description, p.ProjectType, p.Budget, p.Deadline, p.Status,
-               p.CreatedAt, p.UpdatedAt,
+               p.CreatedAt, p.UpdatedAt, cu.Status AS ClientAccountStatus,
+               c.IsActive AS CategoryIsActive, fu.Status AS AssignedFreelancerAccountStatus,
                CONCAT(cu.FirstName, N' ', cu.LastName) AS ClientName,
                cl.ClientType, cl.OrganizationName, a.AssignmentID, a.FreelancerID,
                f.UserID AS FreelancerUserID,
@@ -729,13 +762,14 @@ def list_project_proposals(project_id):
                pr.ProposedAmount, pr.EstimatedDeliveryDays, pr.Status,
                pr.SubmittedAt, pr.DecisionAt,
                CONCAT(fu.FirstName, N' ', fu.LastName) AS FreelancerName,
-               f.ProfessionalTitle, f.YearsOfExperience,
+               f.ProfessionalTitle, f.YearsOfExperience, fu.Status AS FreelancerAccountStatus,
                dbo.fn_CalculateFreelancerRating(f.FreelancerID) AS AverageRating
         FROM dbo.Proposal AS pr
         INNER JOIN dbo.Freelancer AS f ON f.FreelancerID = pr.FreelancerID
         INNER JOIN dbo.UserAccount AS fu ON fu.UserID = f.UserID
         WHERE pr.ProjectID = ?
-        ORDER BY CASE pr.Status WHEN 'Accepted' THEN 0 WHEN 'Pending' THEN 1 ELSE 2 END, pr.SubmittedAt DESC;
+        ORDER BY CASE pr.Status WHEN 'Accepted' THEN 0 WHEN 'Pending' THEN 1 ELSE 2 END,
+                 pr.SubmittedAt DESC;
         """,
         project_id,
     )
@@ -755,9 +789,20 @@ def list_project_status_history(project_id):
     )
 
 
-def create_posted_project(client_id, acting_user_id, category_id, title, description, budget, deadline, requirements=None, skills=None):
+def create_posted_project(
+    client_id,
+    acting_user_id,
+    category_id,
+    title,
+    description,
+    budget,
+    deadline,
+    requirements=None,
+    skills=None,
+):
     requirements = requirements or []
     skills = skills or []
+
     for skill in skills:
         if skill["minimum_proficiency"] not in VALID_PROFICIENCY_LEVELS:
             raise ValueError("Choose a valid minimum proficiency level.")
@@ -766,12 +811,15 @@ def create_posted_project(client_id, acting_user_id, category_id, title, descrip
         cursor.execute("SELECT 1 FROM dbo.AICategory WHERE CategoryID = ? AND IsActive = 1;", category_id)
         if cursor.fetchone() is None:
             raise db.DatabaseError("Selected AI category is not active.")
+
         project_id = db.fetch_scalar(
             cursor,
             """
             SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
-            IF ? <= @Now THROW 51901, 'Project deadline must be in the future.', 1;
+            IF ? <= @Now
+                THROW 51901, 'Project deadline must be in the future.', 1;
+
             INSERT INTO dbo.Project (
                 ClientID, CategoryID, Title, Description, ProjectType,
                 Budget, Deadline, Status, CreatedAt, UpdatedAt
@@ -779,29 +827,48 @@ def create_posted_project(client_id, acting_user_id, category_id, title, descrip
             VALUES (?, ?, ?, ?, 'Posted', ?, ?, 'Open', @Now, @Now);
             SELECT CONVERT(INT, SCOPE_IDENTITY());
             """,
-            deadline, client_id, category_id, title.strip(), description.strip(), budget, deadline,
+            deadline,
+            client_id,
+            category_id,
+            title.strip(),
+            description.strip(),
+            budget,
+            deadline,
         )
 
         for req in requirements:
             cursor.execute(
-                "INSERT INTO dbo.ProjectRequirement (ProjectID, RequirementTitle, Description, IsMandatory, CreatedAt, UpdatedAt) "
-                "VALUES (?, ?, ?, ?, SYSUTCDATETIME(), SYSUTCDATETIME());",
-                project_id, req["title"].strip(), req["description"].strip(), 1 if req.get("is_mandatory", True) else 0,
+                """
+                DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
+                INSERT INTO dbo.ProjectRequirement (
+                    ProjectID, RequirementTitle, Description, IsMandatory, CreatedAt, UpdatedAt
+                )
+                VALUES (?, ?, ?, ?, @Now, @Now);
+                """,
+                project_id,
+                req["title"].strip(),
+                req["description"].strip(),
+                1 if req.get("is_mandatory", True) else 0,
             )
 
         seen_skills = set()
         for skill in skills:
             skill_id = skill["skill_id"]
             if skill_id in seen_skills:
-                continue
+                raise ValueError("Choose each required skill only once.")
             seen_skills.add(skill_id)
-            cursor.execute("SELECT 1 FROM dbo.AISkill WHERE SkillID = ? AND IsActive = 1;", skill_id)
+            cursor.execute("SELECT 1 FROM dbo.AISkill AS s INNER JOIN dbo.AICategory AS c ON c.CategoryID = s.CategoryID "
+            "WHERE s.SkillID = ? AND s.IsActive = 1 AND c.IsActive = 1;", skill_id)
             if cursor.fetchone() is None:
                 raise db.DatabaseError("One of the selected AI skills is not active.")
             cursor.execute(
                 "INSERT INTO dbo.ProjectSkill (ProjectID, SkillID, MinimumProficiency, IsMandatory) VALUES (?, ?, ?, ?);",
-                project_id, skill_id, skill["minimum_proficiency"], 1 if skill.get("is_mandatory", True) else 0,
+                project_id,
+                skill_id,
+                skill["minimum_proficiency"],
+                1 if skill.get("is_mandatory", True) else 0,
             )
+
         return project_id
 
     return db.run_transaction(insert_project, session_user_id=acting_user_id)
@@ -820,15 +887,33 @@ def find_matching_freelancers(project_id):
 
 def submit_proposal(project_id, freelancer_id, cover_letter, proposed_amount, estimated_delivery_days):
     def insert_proposal(cursor):
-        cursor.execute("SELECT ProjectType, Status FROM dbo.Project WHERE ProjectID = ?;", project_id)
+        cursor.execute(
+            """
+            SELECT p.ProjectType, p.Status, u.Status, c.IsActive
+            FROM dbo.Project AS p WITH (UPDLOCK, HOLDLOCK)
+            INNER JOIN dbo.Client AS cl ON cl.ClientID = p.ClientID
+            INNER JOIN dbo.UserAccount AS u WITH (HOLDLOCK) ON u.UserID = cl.UserID
+            INNER JOIN dbo.AICategory AS c WITH (HOLDLOCK) ON c.CategoryID = p.CategoryID
+            WHERE p.ProjectID = ?;
+            """,
+            project_id,
+        )
         project_row = cursor.fetchone()
         if project_row is None:
             raise db.DatabaseError("Project does not exist.")
         if project_row[0] != "Posted" or project_row[1] != "Open":
             raise db.DatabaseError("Proposals can only be submitted to Open posted projects.")
-        cursor.execute("SELECT 1 FROM dbo.Proposal WHERE ProjectID = ? AND FreelancerID = ?;", project_id, freelancer_id)
+        if project_row[2] != "Active" or not project_row[3]:
+            raise db.DatabaseError("This project is not currently accepting proposals.")
+
+        cursor.execute(
+            "SELECT 1 FROM dbo.Proposal WHERE ProjectID = ? AND FreelancerID = ?;",
+            project_id,
+            freelancer_id,
+        )
         if cursor.fetchone() is not None:
             raise db.DatabaseError("You have already submitted a proposal for this project.")
+
         return db.fetch_scalar(
             cursor,
             """
@@ -841,7 +926,11 @@ def submit_proposal(project_id, freelancer_id, cover_letter, proposed_amount, es
             VALUES (?, ?, ?, ?, ?, 'Pending', @Now, @Now, NULL);
             SELECT CONVERT(INT, SCOPE_IDENTITY());
             """,
-            project_id, freelancer_id, cover_letter.strip(), proposed_amount, estimated_delivery_days,
+            project_id,
+            freelancer_id,
+            cover_letter.strip(),
+            proposed_amount,
+            estimated_delivery_days,
         )
 
     return db.run_transaction(insert_proposal)
@@ -918,21 +1007,33 @@ def list_assignment_payments(assignment_id):
     )
 
 
-def record_payment(assignment_id, client_user_id, amount, payment_method, transaction_reference=None):
+def record_payment(assignment_id, client_user_id, amount, payment_method, transaction_reference):
     if payment_method not in VALID_PAYMENT_METHODS:
         raise ValueError("Choose Card, BankTransfer, or DigitalWallet.")
-    ref = (
-        transaction_reference.strip()
-        if transaction_reference and transaction_reference.strip()
-        else f"SIM-{assignment_id}-{secrets.token_hex(4).upper()}"
-    )
-    return db.run_transaction(
-        lambda c: db.fetch_proc_one(
-            c,
-            "EXEC dbo.usp_RecordPayment @AssignmentID = ?, @ClientUserID = ?, @Amount = ?, @PaymentMethod = ?, @TransactionReference = ?;",
-            assignment_id, client_user_id, amount, payment_method, ref,
+
+    ref = (transaction_reference or "").strip()
+    if not ref or len(ref.encode("utf-16-le")) // 2 > 100:
+        raise ValueError("A valid transaction reference is required.")
+
+    def run_payment(cursor):
+        return db.fetch_proc_one(
+            cursor,
+            """
+            EXEC dbo.usp_RecordPayment
+                @AssignmentID = ?,
+                @ClientUserID = ?,
+                @Amount = ?,
+                @PaymentMethod = ?,
+                @TransactionReference = ?;
+            """,
+            assignment_id,
+            client_user_id,
+            amount,
+            payment_method,
+            ref,
         )
-    )
+
+    return db.run_transaction(run_payment)
 
 
 def get_assignment_participants(assignment_id):
@@ -1055,6 +1156,43 @@ def create_dispute(assignment_id, raised_by_user_id, subject, description):
 
 def get_platform_analytics():
     return db.fetch_one("SELECT * FROM dbo.vw_PlatformAnalytics;")
+
+
+def list_monthly_trends():
+    return db.fetch_all(
+        """
+        WITH Months AS (
+            SELECT CAST(DATEADD(MONTH, DATEDIFF(MONTH, 0, SYSUTCDATETIME())
+                                - n.MonthOffset, 0) AS date) AS MonthStart
+            FROM (VALUES (0), (1), (2), (3), (4), (5),
+                         (6), (7), (8), (9), (10), (11)) AS n(MonthOffset)
+        )
+        SELECT m.MonthStart,
+               (SELECT COUNT_BIG(*) FROM dbo.Project AS p
+                WHERE p.CreatedAt >= m.MonthStart
+                  AND p.CreatedAt < DATEADD(MONTH, 1, m.MonthStart)) AS ProjectsCreated,
+               (SELECT COALESCE(SUM(ROUND(py.Amount * 0.10, 2)), 0.00)
+                FROM dbo.Payment AS py
+                WHERE py.Status = 'Completed'
+                  AND py.PaidAt >= m.MonthStart
+                  AND py.PaidAt < DATEADD(MONTH, 1, m.MonthStart)) AS PlatformRevenue
+        FROM Months AS m
+        ORDER BY m.MonthStart;
+        """
+    )
+
+
+def list_service_category_summaries():
+    return db.fetch_all(
+        """
+        SELECT c.CategoryName, COUNT_BIG(s.ServiceID) AS TotalServices,
+               COUNT_BIG(CASE WHEN s.Status = 'Active' THEN 1 END) AS ActiveServices
+        FROM dbo.AICategory AS c
+        LEFT JOIN dbo.AIService AS s ON s.CategoryID = c.CategoryID
+        GROUP BY c.CategoryID, c.CategoryName
+        ORDER BY c.CategoryName, c.CategoryID;
+        """
+    )
 
 
 def list_freelancer_summaries(limit=None, offset=0):
