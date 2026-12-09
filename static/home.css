@@ -879,3 +879,300 @@ body.home .flk-footer-nav a:hover {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* ==========================================================================
+   Shared Inner-Page, Auth, Forms, Cards, Tables & Flash Styles (body.flk-page)
+   ========================================================================== */
+
+body.flk-page .flk-page-hero-compact {
+    padding: clamp(2rem, 4.5vw, 3rem) 1.25rem clamp(1.25rem, 3vw, 1.75rem);
+}
+
+body.flk-page .flk-auth-head {
+    max-width: 34rem;
+    text-align: center;
+}
+
+body.flk-page .flk-auth-head .flk-page-lead {
+    margin-inline: auto;
+}
+
+body.flk-page .flk-auth-card {
+    width: min(34rem, 100%);
+    margin: 0 auto;
+    padding: clamp(1.5rem, 3.5vw, 2.25rem);
+    border: 1px solid var(--flk-border);
+    border-radius: 1.25rem;
+    background: #ffffff;
+}
+
+body.flk-page .flk-card {
+    padding: clamp(1.35rem, 3vw, 1.85rem);
+    border: 1px solid var(--flk-border);
+    border-radius: 1.25rem;
+    background: #ffffff;
+}
+
+body.flk-page .flk-card h2,
+body.flk-page .flk-card h3 {
+    margin: 0;
+    color: var(--flk-ink);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+body.flk-page .flk-card h2 {
+    font-size: 1.2rem;
+}
+
+body.flk-page .flk-card h3 {
+    font-size: 1.05rem;
+}
+
+body.flk-page .flk-form-card {
+    width: min(46rem, 100%);
+    margin: 0 auto;
+}
+
+body.flk-page .flk-stack {
+    display: grid;
+    gap: 1.25rem;
+}
+
+body.flk-page .flk-form-stack {
+    display: grid;
+    gap: 1.1rem;
+}
+
+body.flk-page .flk-split-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+body.flk-page .flk-field {
+    display: grid;
+    gap: 0.4rem;
+}
+
+body.flk-page .flk-field label {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--flk-ink);
+}
+
+body.flk-page .flk-textarea {
+    width: 100%;
+    min-height: 6.5rem;
+    padding: 0.85rem 1.1rem;
+    border: 1px solid var(--flk-border);
+    border-radius: 1.1rem;
+    background: #ffffff;
+    color: var(--flk-ink);
+    font-family: inherit;
+    font-size: 0.94rem;
+    line-height: 1.55;
+    resize: vertical;
+}
+
+body.flk-page .flk-textarea:focus {
+    outline: none;
+    border-color: var(--flk-border-hover);
+    box-shadow: 0 0 0 3px rgba(207, 214, 223, 0.35);
+}
+
+body.flk-page .flk-help {
+    font-size: 0.82rem;
+    color: var(--flk-muted);
+}
+
+body.flk-page .flk-muted {
+    color: var(--flk-muted);
+}
+
+body.flk-page .flk-preserve-lines {
+    white-space: pre-line;
+    line-height: 1.65;
+}
+
+body.flk-page .flk-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.15rem;
+    margin-top: 0.35rem;
+}
+
+body.flk-page .flk-auth-switch {
+    margin-top: 1.45rem;
+    padding-top: 1.15rem;
+    border-top: 1px solid var(--flk-border);
+    font-size: 0.91rem;
+    color: var(--flk-muted);
+    text-align: center;
+}
+
+body.flk-page .flk-auth-switch p {
+    margin: 0;
+}
+
+body.flk-page .flk-btn-ghost {
+    background: #ffffff;
+    border: 1px solid var(--flk-border);
+    color: var(--flk-ink);
+}
+
+body.flk-page .flk-btn-ghost:hover {
+    border-color: var(--flk-border-hover);
+    background: #ffffff;
+    color: var(--flk-ink);
+}
+
+body.flk-page .flk-two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    align-items: start;
+}
+
+body.flk-page .flk-stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: 1rem;
+}
+
+body.flk-page .flk-stat-card {
+    padding: 1.15rem 1.25rem;
+    border: 1px solid var(--flk-border);
+    border-radius: 1.15rem;
+    background: #ffffff;
+}
+
+body.flk-page .flk-stat-label {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--flk-muted);
+}
+
+body.flk-page .flk-stat-val {
+    margin: 0.35rem 0 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--flk-ink);
+    letter-spacing: -0.02em;
+}
+
+body.flk-page .flk-back-link {
+    display: inline-flex;
+    align-items: center;
+    margin-bottom: 0.85rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--flk-link);
+    text-decoration: none;
+}
+
+body.flk-page .flk-back-link:hover {
+    text-decoration: underline;
+}
+
+body.flk-page .flk-meta-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    margin-top: 0.65rem;
+    font-size: 0.94rem;
+    color: var(--flk-muted);
+}
+
+body.flk-page .flk-fieldset {
+    padding: 1.15rem 1.25rem;
+    border: 1px solid var(--flk-border);
+    border-radius: 1.1rem;
+    background: #ffffff;
+}
+
+body.flk-page .flk-fieldset legend {
+    padding-inline: 0.4rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--flk-ink);
+}
+
+body.flk-page .flk-checkbox-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--flk-ink);
+    cursor: pointer;
+}
+
+body.flk-page .flk-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--flk-border);
+    border-radius: 1.1rem;
+    background: #ffffff;
+}
+
+body.flk-page table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.91rem;
+}
+
+body.flk-page th,
+body.flk-page td {
+    padding: 0.8rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--flk-border);
+    color: var(--flk-ink);
+    vertical-align: top;
+}
+
+body.flk-page th {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--flk-muted);
+    background: #ffffff;
+}
+
+body.flk-page tr:last-child td {
+    border-bottom: 0;
+}
+
+body.flk-page .flash {
+    margin: 1rem 0;
+    padding: 0.85rem 1.15rem;
+    border: 1px solid var(--flk-border);
+    border-left-width: 4px;
+    border-radius: 1rem;
+    background: #ffffff;
+    color: var(--flk-ink);
+    font-size: 0.92rem;
+    font-weight: 500;
+}
+
+body.flk-page .flash-success {
+    border-left-color: var(--flk-green);
+}
+
+body.flk-page .flash-error {
+    border-left-color: var(--flk-red);
+}
+
+body.flk-page .flash-info {
+    border-left-color: var(--flk-blue);
+}
+
+@media (max-width: 720px) {
+    body.flk-page .flk-split-fields,
+    body.flk-page .flk-two-col {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
