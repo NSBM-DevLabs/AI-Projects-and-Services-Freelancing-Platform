@@ -13,7 +13,7 @@
     {% block head %}{% endblock %}
 </head>
 <body class="marketplace-ui{% if request.endpoint == 'home' %} home{% endif %}{% block body_class %}{% endblock %}">
-    {% if request.endpoint == 'home' or request.endpoint in ('services',) %}
+    {% if request.endpoint == 'home' or request.endpoint in ('services', 'projects') %}
     <div class="brand-stripe" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     {% endif %}
     <a class="skip-link" href="#content">Skip to content</a>

@@ -386,6 +386,14 @@ body.flk-page .flk-page-hero-inner {
     margin-inline: auto;
 }
 
+body.flk-page .flk-page-hero-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+}
+
 body.flk-page .flk-page-hero h1 {
     font-size: clamp(1.9rem, 3.8vw, 2.75rem);
     font-weight: 700;
@@ -552,6 +560,18 @@ body.flk-page .flk-rating {
     font-size: 0.86rem;
     font-weight: 600;
     color: var(--flk-ink);
+}
+
+body.flk-page .flk-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.65rem;
+    border: 1px solid var(--flk-border);
+    border-radius: 999px;
+    background: #ffffff;
+    color: var(--flk-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
 }
 
 body.home .flk-service-card h3,

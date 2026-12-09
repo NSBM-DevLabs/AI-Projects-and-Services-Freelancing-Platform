@@ -1,60 +1,91 @@
 {% extends "base.html" %}
-{% block title %}Browse Open Projects · AI Projects and Services{% endblock %}
+{% block title %}Open Briefs · freelancer.lk{% endblock %}
+{% block body_class %} flk-page{% endblock %}
 {% block content %}
-<header class="page-heading marketplace-heading">
-    <div class="actions">
-        <h1>Open AI projects</h1>
+<section class="flk-page-hero" aria-labelledby="projects-page-title">
+    <div class="flk-page-hero-inner flk-page-hero-row">
+        <div>
+            <h1 id="projects-page-title">Open briefs</h1>
+            <p class="flk-page-lead">Review client requirements, deadlines, and budgets to submit a proposal.</p>
+        </div>
         {% if current_user and current_user.RoleName == 'Client' %}
-        <a class="uk-btn uk-btn-primary" href="{{ url_for('new_project') }}">Post a project</a>
+        <a class="flk-btn flk-btn-orange" href="{{ url_for('new_project') }}">Post a brief</a>
         {% endif %}
     </div>
-    <p class="muted">Freelancers can review client briefs, requirements, and submit competitive proposals.</p>
-</header>
-<form method="get" action="{{ url_for('projects') }}" class="uk-card filter-bar panel">
-    <div class="field">
+</section>
+
+<form method="get" action="{{ url_for('projects') }}" class="flk-filter-bar" role="search">
+    <div class="flk-filter-field flk-filter-grow">
         <label for="q">Search</label>
-        <input class="uk-input" id="q" name="q" maxlength="100" placeholder="Search project title or description" value="{{ search }}">
+        <input class="flk-input" id="q" name="q" type="search" maxlength="100"
+               placeholder="Search brief title or scope..." value="{{ search }}">
     </div>
-    <div class="field">
-        <label for="category">AI category</label>
-        <select class="uk-select" id="category" name="category">
+    <div class="flk-filter-field">
+        <label for="category">Category</label>
+        <select class="flk-select" id="category" name="category">
             <option value="">All categories</option>
             {% for cat in categories %}
             <option value="{{ cat.CategoryID }}" {% if selected_category == cat.CategoryID %}selected{% endif %}>{{ cat.CategoryName }}</option>
             {% endfor %}
         </select>
     </div>
-    <div class="actions">
-        <button class="uk-btn uk-btn-primary" type="submit">Filter</button>
+    <div class="flk-filter-actions">
+        <button class="flk-btn flk-btn-green" type="submit">Filter</button>
         {% if search or selected_category %}
-        <a href="{{ url_for('projects') }}">Clear</a>
+        <a class="flk-text-link" href="{{ url_for('projects') }}">Clear</a>
         {% endif %}
     </div>
 </form>
 
 {% if projects %}
-<div class="grid gig-grid">
+<div class="flk-service-list">
     {% for project in projects %}
-    <article class="uk-card panel gig-card stack catalog-project">
-        <p class="category">{{ project.CategoryName }} · <span class="uk-label badge">{{ project.Status }}</span></p>
-        <h2><a href="{{ url_for('project_detail', project_id=project.ProjectID) }}">{{ project.Title }}</a></h2>
-        <p class="muted">{{ project.Description|truncate(160) }}</p>
-        <p class="muted">
-            Client: {{ project.OrganizationName or project.ClientName }} ·
-            {{ project.ProposalCount }} {{ 'proposal' if project.ProposalCount == 1 else 'proposals' }}
-        </p>
-        <div class="gig-card-meta">
-            <span>Due {{ project.Deadline.strftime('%Y-%m-%d') if project.Deadline else '' }}</span>
-            <span><strong>Budget USD {{ "%.2f"|format(project.Budget) }}</strong></span>
-        </div>
-        <a class="uk-btn uk-btn-default" href="{{ url_for('project_detail', project_id=project.ProjectID) }}"
-           aria-label="View project: {{ project.Title }}">View project</a>
-    </article>
+        {% if project.CategoryName == 'Natural Language Processing' %}
+            {% set dot_class = 'flk-dot-blue' %}
+        {% elif project.CategoryName == 'Computer Vision' %}
+            {% set dot_class = 'flk-dot-green' %}
+        {% elif project.CategoryName == 'Data Analytics' %}
+            {% set dot_class = 'flk-dot-orange' %}
+        {% else %}
+            {% set dot_class = 'flk-dot-red' %}
+        {% endif %}
+        <article class="flk-service-card">
+            <div class="flk-service-top">
+                <span class="flk-cat-pill">
+                    <span class="flk-dot {{ dot_class }}" aria-hidden="true"></span>
+                    {{ project.CategoryName }}
+                </span>
+                <span class="flk-status-pill">{{ project.Status }}</span>
+            </div>
+
+            <h2><a href="{{ url_for('project_detail', project_id=project.ProjectID) }}">{{ project.Title }}</a></h2>
+            <p class="flk-service-desc">{{ project.Description|truncate(160) }}</p>
+
+            <div class="flk-service-meta">
+                <span class="flk-freelancer">{{ project.OrganizationName or project.ClientName }}</span>
+                <span class="flk-delivery">{{ project.ProposalCount }} {{ 'proposal' if project.ProposalCount == 1 else 'proposals' }}</span>
+            </div>
+
+            <div class="flk-service-foot">
+                <span class="flk-delivery">Due {{ project.Deadline.strftime('%Y-%m-%d') if project.Deadline else '' }}</span>
+                <span class="flk-price">Budget USD {{ "%.2f"|format(project.Budget) }}</span>
+            </div>
+
+            <a class="flk-btn flk-btn-blue flk-card-cta" href="{{ url_for('project_detail', project_id=project.ProjectID) }}"
+               aria-label="View project: {{ project.Title }}">View brief</a>
+        </article>
     {% endfor %}
 </div>
 {% else %}
-<p class="uk-card panel muted">No open posted projects match your filter right now.</p>
+<div class="flk-state" role="status">
+    <p>No open briefs match your filter right now.</p>
+    <div class="flk-state-actions">
+        <a class="flk-btn flk-btn-blue" href="{{ url_for('projects') }}">Reset filters</a>
+        <a class="flk-btn flk-btn-green" href="{{ url_for('services') }}">Browse packages</a>
+    </div>
+</div>
 {% endif %}
+
 {% with pagination=projects_pagination, endpoint='projects', limit_param='limit', offset_param='offset', label='Projects' %}
 {% include "_pagination.html" %}
 {% endwith %}
