@@ -1,7 +1,9 @@
 const projectForm = document.querySelector("[data-project-form]");
 
 if (projectForm) {
-    function setupRepeater(sectionSelector, rowSelector, addSelector, removeSelector) {
+    const editableFields = "input:not([type='checkbox']), select, textarea";
+
+    function setupRepeater(sectionSelector, rowSelector, addSelector, removeSelector, valueSelector = editableFields) {
         const section = projectForm.querySelector(sectionSelector);
         if (!section) {
             return;
@@ -18,8 +20,8 @@ if (projectForm) {
 
         for (let i = 1; i < rows.length; i += 1) {
             const row = rows[i];
-            const fields = [...row.querySelectorAll("input:not([type='checkbox']), select, textarea")];
-            const hasValue = fields.some((field) => field.value.trim() !== "");
+            const fields = row.querySelectorAll(editableFields);
+            const hasValue = [...row.querySelectorAll(valueSelector)].some((field) => field.value.trim() !== "");
             row.hidden = !hasValue;
 
             const removeBtn = row.querySelector(removeSelector);
@@ -32,6 +34,9 @@ if (projectForm) {
                         } else {
                             field.value = "";
                         }
+                    }
+                    for (const checkbox of row.querySelectorAll("input[type='checkbox']")) {
+                        checkbox.checked = checkbox.defaultChecked;
                     }
                     row.hidden = true;
                     refresh();
@@ -56,5 +61,5 @@ if (projectForm) {
     }
 
     setupRepeater("[data-requirements]", "[data-req-row]", "[data-add-req]", "[data-remove-req]");
-    setupRepeater("[data-skills]", "[data-skill-row]", "[data-add-skill]", "[data-remove-skill]");
+    setupRepeater("[data-skills]", "[data-skill-row]", "[data-add-skill]", "[data-remove-skill]", "select[name='skill_id']");
 }

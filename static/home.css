@@ -23,6 +23,8 @@
     --border: #3e4b56;
     --home-action: #295f7a;
     --home-action-hover: #214d64;
+    --uk-card-color: var(--text);
+    --uk-form-placeholder-color: var(--muted);
 }
 
 .marketplace-ui .brand {

@@ -15,7 +15,7 @@
         const theme = choice ?? (preference.matches ? "dark" : "light");
         root.dataset.theme = theme;
         const toggle = document.getElementById("theme-toggle");
-        if (toggle) toggle.setAttribute("aria-pressed", String(theme === "dark"));
+        if (toggle) toggle.textContent = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
     }
 
     applyTheme();

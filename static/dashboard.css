@@ -228,3 +228,108 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.records-wrap {
+    container: marketplace-records / inline-size;
+}
+
+.records-table {
+    overflow-wrap: break-word;
+}
+
+.records-table th,
+.records-table .badge {
+    white-space: nowrap;
+}
+
+.records-table .uk-btn {
+    min-height: 2.75rem;
+    max-width: 100%;
+    white-space: nowrap;
+}
+
+.records-table .record-label {
+    display: none;
+}
+
+.records-table .record-actions {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+}
+
+.records-table .record-actions .uk-btn {
+    --uk-btn-padding: 0 0.7rem;
+}
+
+@container marketplace-records (max-width: 760px) {
+    .records-table,
+    .records-table tbody {
+        display: block;
+    }
+
+    .records-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .records-table tbody {
+        display: grid;
+        gap: 0.75rem;
+    }
+
+    .records-table tbody tr {
+        display: grid;
+        gap: 0.5rem;
+        min-width: 0;
+        padding: 0.8rem;
+        border: 1px solid var(--border);
+        border-radius: 0.55rem;
+        background: var(--background);
+    }
+
+    .records-table tbody td {
+        display: block;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .records-table tbody td:first-child {
+        font-weight: 650;
+    }
+
+    .records-table tbody td:has(.record-label) {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        align-items: baseline;
+        gap: 0.5rem;
+        text-align: right;
+    }
+
+    .records-table .record-label {
+        display: block;
+        color: var(--muted);
+        text-align: left;
+    }
+
+    .records-table .badge {
+        justify-self: end;
+    }
+
+    .records-table .record-action-cell {
+        margin-top: 0.25rem;
+    }
+
+    .records-table .record-action-cell .uk-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .records-table .record-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
