@@ -17,7 +17,6 @@
         </div>
         <div>
             <span class="flk-cat-pill">
-                <span class="flk-dot {{ 'flk-dot-green' if profile.IsAvailable else 'flk-dot-red' }}"></span>
                 {{ "Available for work" if profile.IsAvailable else "Currently unavailable" }}
             </span>
         </div>
@@ -49,7 +48,7 @@
             {% if skills %}
             <ul class="profile-skills">
                 {% for skill in skills %}
-                <li class="flk-cat-pill"><span class="flk-dot flk-dot-blue"></span>{{ skill.SkillName }} · {{ skill.ProficiencyLevel }} · {{ skill.YearsOfExperience }} yrs</li>
+                <li class="flk-cat-pill">{{ skill.SkillName }} · {{ skill.ProficiencyLevel }} · {{ skill.YearsOfExperience }} yrs</li>
                 {% endfor %}
             </ul>
             {% else %}

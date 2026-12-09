@@ -28,6 +28,13 @@ body.flk-page {
     font-family: "Plus Jakarta Sans", ui-sans-serif, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
+body.home h1,
+body.home h2,
+body.flk-page h1,
+body.flk-page h2 {
+    color: #000000;
+}
+
 body.home .brand-stripe,
 body.flk-page .brand-stripe {
     display: grid;
@@ -170,7 +177,7 @@ body.home .flk-hero h1 {
     font-weight: 700;
     line-height: 1.08;
     letter-spacing: -0.035em;
-    color: var(--flk-ink);
+    color: #000000;
 }
 
 body.home .flk-search {
@@ -254,7 +261,7 @@ body.flk-page .flk-page-hero {
     width: 100vw;
     margin-left: calc(50% - 50vw);
     padding: clamp(2.25rem, 5vw, 3.5rem) 1.25rem clamp(1.75rem, 4vw, 2.5rem);
-    background: linear-gradient(180deg, rgba(120, 186, 238, 0.16) 0%, #ffffff 100%);
+    background: #ffffff;
 }
 
 body.flk-page .flk-page-hero-inner {
@@ -274,7 +281,7 @@ body.flk-page .flk-page-hero h1 {
     font-size: clamp(1.9rem, 3.8vw, 2.75rem);
     font-weight: 700;
     letter-spacing: -0.03em;
-    color: var(--flk-ink);
+    color: #000000;
 }
 
 body.flk-page .flk-page-lead {
@@ -356,7 +363,7 @@ body.home .flk-sec-head h2 {
     font-size: clamp(1.35rem, 2.2vw, 1.6rem);
     font-weight: 700;
     letter-spacing: -0.02em;
-    color: var(--flk-ink);
+    color: #000000;
 }
 
 body.home .flk-see-all {
@@ -460,7 +467,7 @@ body.flk-page .flk-service-card h2 {
 
 body.home .flk-service-card h3 a,
 body.flk-page .flk-service-card h2 a {
-    color: var(--flk-ink);
+    color: #000000;
     text-decoration: none;
 }
 
@@ -660,7 +667,7 @@ body.home .flk-lane h2 {
     font-size: clamp(1.25rem, 2vw, 1.5rem);
     font-weight: 700;
     letter-spacing: -0.02em;
-    color: var(--flk-ink);
+    color: #000000;
 }
 
 body.home .flk-lane p {
@@ -792,7 +799,7 @@ body.flk-page .flk-card {
 body.flk-page .flk-card h2,
 body.flk-page .flk-card h3 {
     margin: 0;
-    color: var(--flk-ink);
+    color: #000000;
     font-weight: 700;
     letter-spacing: -0.02em;
 }

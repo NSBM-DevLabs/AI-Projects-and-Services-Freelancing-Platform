@@ -40,21 +40,9 @@
 {% if projects %}
 <div class="flk-service-list">
     {% for project in projects %}
-        {% if project.CategoryName == 'Natural Language Processing' %}
-            {% set dot_class = 'flk-dot-blue' %}
-        {% elif project.CategoryName == 'Computer Vision' %}
-            {% set dot_class = 'flk-dot-green' %}
-        {% elif project.CategoryName == 'Data Analytics' %}
-            {% set dot_class = 'flk-dot-orange' %}
-        {% else %}
-            {% set dot_class = 'flk-dot-red' %}
-        {% endif %}
         <article class="flk-service-card">
             <div class="flk-service-top">
-                <span class="flk-cat-pill">
-                    <span class="flk-dot {{ dot_class }}" aria-hidden="true"></span>
-                    {{ project.CategoryName }}
-                </span>
+                <span class="flk-cat-pill">{{ project.CategoryName }}</span>
                 <span class="flk-status-pill">{{ project.Status }}</span>
             </div>
 

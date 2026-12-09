@@ -6,7 +6,7 @@
     <div class="flk-page-hero-inner">
         <a class="flk-back-link" href="{{ url_for('services') }}">All services</a>
         <div class="flk-service-top" style="justify-content: flex-start; margin-bottom: 0.65rem;">
-            <span class="flk-cat-pill"><span class="flk-dot flk-dot-blue"></span>{{ service.CategoryName }}</span>
+            <span class="flk-cat-pill">{{ service.CategoryName }}</span>
             <span class="flk-status-pill">{{ service.Status }}</span>
         </div>
         <h1 id="service-detail-title">{{ service.Title }}</h1>

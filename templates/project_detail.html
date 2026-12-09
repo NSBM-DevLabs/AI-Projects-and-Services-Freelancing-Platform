@@ -6,7 +6,7 @@
     <div class="flk-page-hero-inner">
         <a class="flk-back-link" href="{{ url_for('projects') }}">Open briefs</a>
         <div class="flk-service-top" style="justify-content: flex-start; margin-bottom: 0.65rem;">
-            <span class="flk-cat-pill"><span class="flk-dot flk-dot-orange"></span>{{ project.CategoryName }}</span>
+            <span class="flk-cat-pill">{{ project.CategoryName }}</span>
             <span class="flk-status-pill">{{ project.ProjectType }}</span>
             <span class="flk-status-pill">{{ project.Status }}</span>
         </div>
@@ -42,7 +42,6 @@
         <div class="flk-form-actions" style="margin-top: 0;">
             {% for sk in required_skills %}
             <span class="flk-cat-pill">
-                <span class="flk-dot {{ 'flk-dot-green' if sk.IsMandatory else 'flk-dot-blue' }}"></span>
                 {{ sk.SkillName }} · min {{ sk.MinimumProficiency }} ({{ "Required" if sk.IsMandatory else "Preferred" }})
             </span>
             {% endfor %}
