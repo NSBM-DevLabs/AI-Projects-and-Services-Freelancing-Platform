@@ -1,82 +1,111 @@
 {% extends "base.html" %}
 {% set signing_up = mode == "signup" %}
-{% block title %}{{ "Create an account" if signing_up else "Log in" }}{% endblock %}
+{% block title %}{{ "Create " ~ role ~ " Account" if signing_up else "Log in" }} · freelancer.lk{% endblock %}
+{% block body_class %} flk-page{% endblock %}
 {% block content %}
-<section class="uk-card panel form-panel stack marketplace-form auth-card">
-    <header>
-        <h1>{{ "Create a " ~ role ~ " account" if signing_up else "Log in" }}</h1>
-        {% if next_path %}
-        <p class="muted">Continue to your selected page after signing in.</p>
-        {% endif %}
-    </header>
-    <form method="post" class="stack">
+<section class="flk-page-hero flk-page-hero-compact" aria-labelledby="auth-page-title">
+    <div class="flk-page-hero-inner flk-auth-head">
+        <h1 id="auth-page-title">{{ "Create a " ~ role|lower ~ " account" if signing_up else "Log in to freelancer.lk" }}</h1>
+        <p class="flk-page-lead">
+            {% if next_path %}
+                Sign in to continue to your selected page.
+            {% elif signing_up and role == "Freelancer" %}
+                List your packages, bid on open client briefs, and track active work.
+            {% elif signing_up %}
+                Commission fixed-price packages or post a brief for local engineers.
+            {% else %}
+                Access your briefs, packages, and active project workspace.
+            {% endif %}
+        </p>
+    </div>
+</section>
+
+<section class="flk-auth-card">
+    <form method="post" class="flk-form-stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% if next_path %}<input type="hidden" name="next" value="{{ next_path }}">{% endif %}
+
         {% if signing_up %}
-        <div class="split-fields">
-            <div class="field">
+        <div class="flk-split-fields">
+            <div class="flk-field">
                 <label for="first_name">First name</label>
-                <input class="uk-input" id="first_name" name="first_name" autocomplete="given-name" maxlength="50" required value="{{ request.form.get('first_name', '') }}">
+                <input class="flk-input" id="first_name" name="first_name" autocomplete="given-name" maxlength="50" required value="{{ request.form.get('first_name', '') }}">
             </div>
-            <div class="field">
+            <div class="flk-field">
                 <label for="last_name">Last name</label>
-                <input class="uk-input" id="last_name" name="last_name" autocomplete="family-name" maxlength="50" required value="{{ request.form.get('last_name', '') }}">
+                <input class="flk-input" id="last_name" name="last_name" autocomplete="family-name" maxlength="50" required value="{{ request.form.get('last_name', '') }}">
             </div>
         </div>
         {% endif %}
-        <div class="field">
+
+        <div class="flk-field">
             <label for="email">Email</label>
-            <input class="uk-input" id="email" type="email" name="email" autocomplete="username" maxlength="254" required value="{{ request.form.get('email', '') }}">
+            <input class="flk-input" id="email" type="email" name="email" autocomplete="username" maxlength="254" required value="{{ request.form.get('email', '') }}">
         </div>
-        <div class="field">
+
+        <div class="flk-field">
             <label for="password">Password</label>
-            <input class="uk-input" id="password" type="password" name="password" autocomplete="{{ 'new-password' if signing_up else 'current-password' }}" {% if signing_up %}minlength="8" aria-describedby="password-help"{% endif %} maxlength="128" required>
-            {% if signing_up %}<small id="password-help">Use at least 8 characters.</small>{% endif %}
+            <input class="flk-input" id="password" type="password" name="password" autocomplete="{{ 'new-password' if signing_up else 'current-password' }}" {% if signing_up %}minlength="8" aria-describedby="password-help"{% endif %} maxlength="128" required>
+            {% if signing_up %}<small class="flk-help" id="password-help">Use at least 8 characters.</small>{% endif %}
         </div>
+
         {% if signing_up %}
-        <div class="split-fields">
-            <div class="field">
+        <div class="flk-split-fields">
+            <div class="flk-field">
                 <label for="country">Country (optional)</label>
-                <input class="uk-input" id="country" name="country" autocomplete="country-name" maxlength="100" value="{{ request.form.get('country', '') }}">
+                <input class="flk-input" id="country" name="country" autocomplete="country-name" maxlength="100" placeholder="Sri Lanka" value="{{ request.form.get('country', '') }}">
             </div>
-            <div class="field">
+            <div class="flk-field">
                 <label for="phone_number">Phone number (optional)</label>
-                <input class="uk-input" id="phone_number" name="phone_number" autocomplete="tel" maxlength="25" value="{{ request.form.get('phone_number', '') }}">
+                <input class="flk-input" id="phone_number" name="phone_number" autocomplete="tel" maxlength="25" value="{{ request.form.get('phone_number', '') }}">
             </div>
         </div>
+
         {% if role == "Freelancer" %}
-        <div class="field">
+        <div class="flk-field">
             <label for="professional_title">Professional title (optional)</label>
-            <input class="uk-input" id="professional_title" name="professional_title" maxlength="150" placeholder="e.g. Machine Learning Engineer" value="{{ request.form.get('professional_title', '') }}">
+            <input class="flk-input" id="professional_title" name="professional_title" maxlength="150" placeholder="e.g. ML Engineer, Data Analyst" value="{{ request.form.get('professional_title', '') }}">
         </div>
         {% else %}
-        <div class="split-fields">
-            <div class="field">
+        <div class="flk-split-fields">
+            <div class="flk-field">
                 <label for="client_type">Client type</label>
-                <select class="uk-select" id="client_type" name="client_type">
+                <select class="flk-select" id="client_type" name="client_type">
                     <option value="Individual" {% if request.form.get('client_type', 'Individual') == 'Individual' %}selected{% endif %}>Individual</option>
                     <option value="Organization" {% if request.form.get('client_type') == 'Organization' %}selected{% endif %}>Organization</option>
                 </select>
             </div>
-            <div class="field">
-                <label for="organization_name">Organization name (required for organizations)</label>
-                <input class="uk-input" id="organization_name" name="organization_name" maxlength="150" value="{{ request.form.get('organization_name', '') }}">
+            <div class="flk-field">
+                <label for="organization_name">Organization name (if organization)</label>
+                <input class="flk-input" id="organization_name" name="organization_name" maxlength="150" value="{{ request.form.get('organization_name', '') }}">
             </div>
         </div>
-        <div class="field">
+        <div class="flk-field">
             <label for="industry">Industry (optional)</label>
-            <input class="uk-input" id="industry" name="industry" maxlength="100" value="{{ request.form.get('industry', '') }}">
+            <input class="flk-input" id="industry" name="industry" maxlength="100" value="{{ request.form.get('industry', '') }}">
         </div>
         {% endif %}
         {% endif %}
-        <div><button class="uk-btn uk-btn-primary" type="submit">{{ "Create account" if signing_up else "Log in" }}</button></div>
+
+        <div class="flk-form-actions">
+            {% if signing_up and role == "Freelancer" %}
+                <button class="flk-btn flk-btn-red" type="submit">Create builder account</button>
+            {% elif signing_up %}
+                <button class="flk-btn flk-btn-orange" type="submit">Create client account</button>
+            {% else %}
+                <button class="flk-btn flk-btn-green" type="submit">Log in</button>
+            {% endif %}
+        </div>
     </form>
-    {% if signing_up %}
-    <p>Already have an account? <a href="{{ url_for('login', next=next_path or none) }}">Log in</a>.</p>
-    {% else %}
-    <p>New here? <a href="{{ url_for('signup', role='client', next=next_path or none) }}">Create a client account</a> or
-        <a href="{{ url_for('signup', role='freelancer', next=next_path or none) }}">Become a freelancer</a>.
-    </p>
-    {% endif %}
+
+    <div class="flk-auth-switch">
+        {% if signing_up %}
+        <p>Already have an account? <a class="flk-text-link" href="{{ url_for('login', next=next_path or none) }}">Log in</a>.</p>
+        {% else %}
+        <p>New here? <a class="flk-text-link" href="{{ url_for('signup', role='client', next=next_path or none) }}">Create a client account</a> or
+            <a class="flk-text-link" href="{{ url_for('signup', role='freelancer', next=next_path or none) }}">Join as a builder</a>.
+        </p>
+        {% endif %}
+    </div>
 </section>
 {% endblock %}
