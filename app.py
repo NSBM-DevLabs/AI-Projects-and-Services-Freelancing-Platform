@@ -17,7 +17,6 @@ from services import auth as auth_service
 from services import catalog as catalog_service
 from services import projects as project_service
 
-
 DEFAULT_PAGE_SIZE = 5
 MAX_PAGE_SIZE = 100
 MAX_PAGE_OFFSET = 2147483647
@@ -29,19 +28,19 @@ def _pagination_args(prefix=None):
         ("limit", DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE),
         ("offset", 0, 0, MAX_PAGE_OFFSET),
     ):
-        parameter = f"{prefix}_{name}" if prefix else name
-        raw_value = request.args.get(parameter)
-        if raw_value is None and prefix:
-            raw_value = request.args.get(name)
-        if raw_value is None:
+        param = f"{prefix}_{name}" if prefix else name
+        raw = request.args.get(param)
+        if raw is None and prefix:
+            raw = request.args.get(name)
+        if raw is None:
             values[name] = default
             continue
-        if not re.fullmatch(r"[0-9]{1,10}", raw_value):
+        if not re.fullmatch(r"[0-9]{1,10}", raw):
             abort(400, description=f"{name} must be a whole number between {minimum} and {maximum}.")
-        value = int(raw_value)
-        if not minimum <= value <= maximum:
+        num = int(raw)
+        if not minimum <= num <= maximum:
             abort(400, description=f"{name} must be between {minimum} and {maximum}.")
-        values[name] = value
+        values[name] = num
     return values["limit"], values["offset"]
 
 
@@ -81,6 +80,26 @@ def _set_pagination_headers(response, limit, offset, totals):
     return response
 
 
+def _build_multi_pagination(list_specs):
+    paginations = {}
+    for prefix, _, count_fn in list_specs:
+        total = count_fn()
+        limit, offset = _pagination_args(prefix)
+        paginations[prefix] = _pagination_state(total, limit, offset)
+    return paginations
+
+
+def _add_multi_pagination_headers(response, paginations):
+    default_limit, default_offset = _pagination_args()
+    _set_pagination_headers(response, default_limit, default_offset, {})
+    for prefix, state in paginations.items():
+        tag = prefix.replace("_", "-").title()
+        response.headers[f"X-Limit-{tag}"] = str(state["limit"])
+        response.headers[f"X-Offset-{tag}"] = str(state["offset"])
+        response.headers[f"X-Total-Count-{tag}"] = str(state["total"])
+    return response
+
+
 def _parse_positive_int(raw_value, label, minimum=1, maximum=365):
     text = (raw_value or "").strip()
     if not re.fullmatch(r"[0-9]{1,9}", text):
@@ -97,8 +116,8 @@ def _parse_money(raw_value, label):
         raise ValueError(f"Enter a positive amount with up to two decimal places for {label}.")
     try:
         amount = Decimal(text)
-    except InvalidOperation as exc:
-        raise ValueError(f"Enter a valid amount for {label}.") from exc
+    except InvalidOperation:
+        raise ValueError(f"Enter a valid amount for {label}.")
     if amount <= 0:
         raise ValueError(f"{label} must be greater than zero.")
     return amount
@@ -113,8 +132,8 @@ def _parse_future_deadline(raw_value):
             parsed = datetime.strptime(text, "%Y-%m-%d").replace(hour=23, minute=59, second=0)
         else:
             parsed = datetime.fromisoformat(text).replace(tzinfo=None, microsecond=0)
-    except ValueError as exc:
-        raise ValueError("Enter a valid deadline date and time.") from exc
+    except ValueError:
+        raise ValueError("Enter a valid deadline date and time.")
 
     now_utc = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
     if parsed <= now_utc:
@@ -142,13 +161,11 @@ def _parse_project_requirements(form):
             continue
         if not 1 <= len(clean_title) <= 200 or not 1 <= len(clean_desc) <= 2000:
             raise ValueError(f"Complete both title and description for requirement {index + 1}.")
-        requirements.append(
-            dict(
-                title=clean_title,
-                description=clean_desc,
-                is_mandatory=str(index) in mandatory_flags,
-            )
-        )
+        requirements.append({
+            "title": clean_title,
+            "description": clean_desc,
+            "is_mandatory": str(index) in mandatory_flags,
+        })
     return requirements
 
 
@@ -165,13 +182,11 @@ def _parse_project_skills(form):
         skill_id = _parse_positive_int(clean_skill_id, "skill", minimum=1, maximum=1000000)
         if proficiency not in auth_service.VALID_PROFICIENCY_LEVELS:
             raise ValueError("Choose a valid minimum proficiency level.")
-        skills.append(
-            dict(
-                skill_id=skill_id,
-                minimum_proficiency=proficiency,
-                is_mandatory=str(index) in mandatory_flags,
-            )
-        )
+        skills.append({
+            "skill_id": skill_id,
+            "minimum_proficiency": proficiency,
+            "is_mandatory": str(index) in mandatory_flags,
+        })
     return skills
 
 
@@ -215,12 +230,12 @@ def create_app():
 
     @app.context_processor
     def template_context():
-        return dict(
-            current_user=g.user,
-            csrf_token=csrf_token,
-            pagination_url=_pagination_url,
-            db_unavailable=getattr(g, "db_unavailable", None),
-        )
+        return {
+            "current_user": g.user,
+            "csrf_token": csrf_token,
+            "pagination_url": _pagination_url,
+            "db_unavailable": getattr(g, "db_unavailable", None),
+        }
 
     @app.errorhandler(db.DatabaseError)
     def handle_database_error(error):
@@ -268,6 +283,19 @@ def create_app():
     def form_value(name):
         return request.form.get(name, "").strip()
 
+    def read_service_form():
+        title = form_value("title")
+        description = form_value("description")
+        image_url = form_value("image_url")
+        category_id = _parse_positive_int(form_value("category_id"), "category", minimum=1, maximum=1000000)
+        if not 1 <= len(title) <= 200 or not 1 <= len(description) <= 4000:
+            raise ValueError("Enter a title (max 200 chars) and service description.")
+        if len(image_url) > 500:
+            raise ValueError("Image URL must be 500 characters or fewer.")
+        price = _parse_money(form_value("price"), "price")
+        delivery_days = _parse_positive_int(form_value("delivery_days"), "delivery time (days)")
+        return category_id, title, description, price, delivery_days, image_url
+
     def redirect_after_auth(user, next_path=""):
         session.clear()
         session["user_id"] = user["UserID"]
@@ -278,6 +306,8 @@ def create_app():
         if user["RoleName"] == "Manager":
             return redirect(url_for("manager_dashboard"))
         return redirect(url_for("dashboard"))
+
+    # Home & health check
 
     @app.get("/")
     def home():
@@ -291,7 +321,7 @@ def create_app():
     def health():
         return {"status": "ok"}, 200
 
-    # --- Browse AI Services (Fiverr-style marketplace) ---
+    # Services
 
     @app.get("/gigs")
     def gigs():
@@ -306,9 +336,7 @@ def create_app():
         limit, offset = _pagination_args()
         raw_category = request.args.get("category", "").strip()
         search = request.args.get("q", "").strip()
-        category_id = None
-        if raw_category and re.fullmatch(r"[0-9]{1,9}", raw_category):
-            category_id = int(raw_category)
+        category_id = int(raw_category) if raw_category and re.fullmatch(r"[0-9]{1,9}", raw_category) else None
 
         categories = catalog_service.list_categories(active_only=True)
         total = catalog_service.count_services(category_id=category_id, search=search, active_only=True)
@@ -373,17 +401,8 @@ def create_app():
     def new_service():
         categories = catalog_service.list_categories(active_only=True)
         if request.method == "POST":
-            title = form_value("title")
-            description = form_value("description")
-            image_url = form_value("image_url")
             try:
-                category_id = _parse_positive_int(form_value("category_id"), "category", minimum=1, maximum=1000000)
-                if not 1 <= len(title) <= 200 or not 1 <= len(description) <= 4000:
-                    raise ValueError("Enter a title (max 200 chars) and service description.")
-                if len(image_url) > 500:
-                    raise ValueError("Image URL must be 500 characters or fewer.")
-                price = _parse_money(form_value("price"), "price")
-                delivery_days = _parse_positive_int(form_value("delivery_days"), "delivery time (days)")
+                category_id, title, description, price, delivery_days, image_url = read_service_form()
                 service_id = catalog_service.create_service(
                     freelancer_id=g.user["FreelancerID"],
                     category_id=category_id,
@@ -396,7 +415,7 @@ def create_app():
             except (ValueError, db.DatabaseError) as error:
                 flash(str(error), "error")
             else:
-                flash("AI service published.", "success")
+                flash("Service published.", "success")
                 return redirect(url_for("service_detail", service_id=service_id))
 
         return render_template("service_form.html", categories=categories, service=None)
@@ -410,17 +429,8 @@ def create_app():
         categories = catalog_service.list_categories(active_only=True)
 
         if request.method == "POST":
-            title = form_value("title")
-            description = form_value("description")
-            image_url = form_value("image_url")
             try:
-                category_id = _parse_positive_int(form_value("category_id"), "category", minimum=1, maximum=1000000)
-                if not 1 <= len(title) <= 200 or not 1 <= len(description) <= 4000:
-                    raise ValueError("Enter a title (max 200 chars) and service description.")
-                if len(image_url) > 500:
-                    raise ValueError("Image URL must be 500 characters or fewer.")
-                price = _parse_money(form_value("price"), "price")
-                delivery_days = _parse_positive_int(form_value("delivery_days"), "delivery time (days)")
+                category_id, title, description, price, delivery_days, image_url = read_service_form()
                 catalog_service.update_service(
                     service_id=service_id,
                     freelancer_id=g.user["FreelancerID"],
@@ -487,7 +497,7 @@ def create_app():
             flash("Service request cancelled.", "success")
         return redirect(url_for("dashboard"))
 
-    # --- Freelancer profiles & authentication ---
+    # Auth & profiles
 
     @app.get("/freelancers/<int:freelancer_id>")
     def public_profile(freelancer_id):
@@ -497,18 +507,11 @@ def create_app():
         skills = auth_service.list_freelancer_skills(freelancer_id)
         services_list = catalog_service.list_services(freelancer_id=freelancer_id, active_only=True)
         reviews = auth_service.list_freelancer_reviews(freelancer_id)
-        return render_template(
-            "profile.html",
-            profile=profile,
-            skills=skills,
-            services=services_list,
-            reviews=reviews,
-        )
+        return render_template("profile.html", profile=profile, skills=skills, services=services_list, reviews=reviews)
 
     @app.route("/signup/<role>", methods=["GET", "POST"])
     def signup(role):
-        role_map = {"client": "Client", "freelancer": "Freelancer"}
-        role_name = role_map.get(role.lower())
+        role_name = {"client": "Client", "freelancer": "Freelancer"}.get(role.lower())
         if role_name is None:
             abort(404)
         if g.user:
@@ -520,12 +523,6 @@ def create_app():
             last_name = form_value("last_name")
             email = form_value("email").casefold()
             password = request.form.get("password", "")
-            country = form_value("country")
-            phone_number = form_value("phone_number")
-            client_type = form_value("client_type") or "Individual"
-            organization_name = form_value("organization_name")
-            industry = form_value("industry")
-            professional_title = form_value("professional_title")
 
             try:
                 if not 1 <= len(first_name) <= 50 or not 1 <= len(last_name) <= 50:
@@ -540,12 +537,12 @@ def create_app():
                     last_name=last_name,
                     email=email,
                     password=password,
-                    country=country,
-                    phone_number=phone_number,
-                    client_type=client_type,
-                    organization_name=organization_name,
-                    industry=industry,
-                    professional_title=professional_title,
+                    country=form_value("country"),
+                    phone_number=form_value("phone_number"),
+                    client_type=form_value("client_type") or "Individual",
+                    organization_name=form_value("organization_name"),
+                    industry=form_value("industry"),
+                    professional_title=form_value("professional_title"),
                 )
             except (ValueError, db.DatabaseError) as error:
                 flash(str(error), "error")
@@ -593,12 +590,8 @@ def create_app():
             if request.method == "POST":
                 first_name = form_value("first_name")
                 last_name = form_value("last_name")
-                country = form_value("country")
-                phone_number = form_value("phone_number")
                 professional_title = form_value("professional_title")
-                biography = form_value("biography")
                 portfolio_url = form_value("portfolio_url")
-                is_available = request.form.get("is_available") == "1"
 
                 try:
                     if not 1 <= len(first_name) <= 50 or not 1 <= len(last_name) <= 50:
@@ -616,18 +609,18 @@ def create_app():
                         freelancer_id=g.user["FreelancerID"],
                         first_name=first_name,
                         last_name=last_name,
-                        country=country,
-                        phone_number=phone_number,
+                        country=form_value("country"),
+                        phone_number=form_value("phone_number"),
                         professional_title=professional_title,
-                        biography=biography,
+                        biography=form_value("biography"),
                         years_of_experience=years,
                         portfolio_url=portfolio_url,
-                        is_available=is_available,
+                        is_available=request.form.get("is_available") == "1",
                     )
                 except (ValueError, db.DatabaseError) as error:
                     flash(str(error), "error")
                 else:
-                    flash("Freelancer profile updated.", "success")
+                    flash("Profile updated.", "success")
                     return redirect(url_for("edit_profile"))
 
             return render_template(
@@ -642,14 +635,6 @@ def create_app():
         if request.method == "POST":
             first_name = form_value("first_name")
             last_name = form_value("last_name")
-            country = form_value("country")
-            phone_number = form_value("phone_number")
-            client_type = form_value("client_type")
-            organization_name = form_value("organization_name")
-            industry = form_value("industry")
-            website_url = form_value("website_url")
-            description = form_value("description")
-
             try:
                 if not 1 <= len(first_name) <= 50 or not 1 <= len(last_name) <= 50:
                     raise ValueError("Enter a first and last name (up to 50 characters each).")
@@ -658,13 +643,13 @@ def create_app():
                     client_id=g.user["ClientID"],
                     first_name=first_name,
                     last_name=last_name,
-                    country=country,
-                    phone_number=phone_number,
-                    client_type=client_type,
-                    organization_name=organization_name,
-                    industry=industry,
-                    website_url=website_url,
-                    description=description,
+                    country=form_value("country"),
+                    phone_number=form_value("phone_number"),
+                    client_type=form_value("client_type"),
+                    organization_name=form_value("organization_name"),
+                    industry=form_value("industry"),
+                    website_url=form_value("website_url"),
+                    description=form_value("description"),
                 )
             except (ValueError, db.DatabaseError) as error:
                 flash(str(error), "error")
@@ -704,16 +689,14 @@ def create_app():
             flash("Skill removed.", "success")
         return redirect(url_for("edit_profile"))
 
-    # --- Posted Projects & Proposals (Freelancer.com-style marketplace) ---
+    # Projects & proposals
 
     @app.get("/projects")
     def projects():
         limit, offset = _pagination_args()
         raw_category = request.args.get("category", "").strip()
         search = request.args.get("q", "").strip()
-        category_id = None
-        if raw_category and re.fullmatch(r"[0-9]{1,9}", raw_category):
-            category_id = int(raw_category)
+        category_id = int(raw_category) if raw_category and re.fullmatch(r"[0-9]{1,9}", raw_category) else None
 
         categories = catalog_service.list_categories(active_only=True)
         total = project_service.count_open_projects(category_id=category_id, search=search)
@@ -746,9 +729,6 @@ def create_app():
                     raise ValueError("Enter a project title (max 200 chars) and description.")
                 budget = _parse_money(form_value("budget"), "budget")
                 deadline = _parse_future_deadline(form_value("deadline"))
-                requirements = _parse_project_requirements(request.form)
-                required_skills = _parse_project_skills(request.form)
-
                 project_id = project_service.create_posted_project(
                     client_id=g.user["ClientID"],
                     acting_user_id=g.user["UserID"],
@@ -757,8 +737,8 @@ def create_app():
                     description=description,
                     budget=budget,
                     deadline=deadline,
-                    requirements=requirements,
-                    skills=required_skills,
+                    requirements=_parse_project_requirements(request.form),
+                    skills=_parse_project_skills(request.form),
                 )
             except (ValueError, db.DatabaseError) as error:
                 flash(str(error), "error")
@@ -798,19 +778,11 @@ def create_app():
                 return redirect(url_for("login", next=url_for("project_detail", project_id=project_id)))
             abort(403)
 
-        requirements = project_service.list_project_requirements(project_id)
-        required_skills = project_service.list_project_skills(project_id)
         proposals = project_service.list_project_proposals(project_id)
-        history = project_service.list_project_status_history(project_id)
-
         my_proposal = None
         if g.user and g.user["RoleName"] == "Freelancer":
-            my_proposal = next(
-                (item for item in proposals if item["FreelancerID"] == g.user["FreelancerID"]),
-                None,
-            )
+            my_proposal = next((p for p in proposals if p["FreelancerID"] == g.user["FreelancerID"]), None)
 
-        # Restrict full proposal list to project owner, staff, or the bidder's own proposal.
         visible_proposals = proposals if (is_owner_client or is_staff) else ([my_proposal] if my_proposal else [])
 
         matching_freelancers = []
@@ -832,20 +804,17 @@ def create_app():
             reviews = assignment_service.list_assignment_reviews(project["AssignmentID"])
             disputes = assignment_service.list_assignment_disputes(project["AssignmentID"])
             if g.user:
-                my_review = next(
-                    (item for item in reviews if item["ReviewerUserID"] == g.user["UserID"]),
-                    None,
-                )
+                my_review = next((r for r in reviews if r["ReviewerUserID"] == g.user["UserID"]), None)
 
         return render_template(
             "project_detail.html",
             project=project,
-            requirements=requirements,
-            required_skills=required_skills,
+            requirements=project_service.list_project_requirements(project_id),
+            required_skills=project_service.list_project_skills(project_id),
             proposals=visible_proposals,
             my_proposal=my_proposal,
             matching_freelancers=matching_freelancers,
-            history=history,
+            history=project_service.list_project_status_history(project_id),
             payment_summary=payment_summary,
             payments=payments,
             reviews=reviews,
@@ -924,7 +893,7 @@ def create_app():
             return redirect(url_for("project_detail", project_id=int(project_id)))
         return redirect(url_for("dashboard"))
 
-    # --- Shared Post-Hire Workspace (Status, Simulated Payments, Reviews, Disputes) ---
+    # Workspace actions (status, payments, reviews, disputes)
 
     @app.post("/projects/<int:project_id>/status")
     @role_required("Client", "Freelancer")
@@ -1011,7 +980,7 @@ def create_app():
             flash("Dispute submitted for administrator review.", "success")
         return redirect(url_for("project_detail", project_id=participants["ProjectID"]))
 
-    # --- Role Dashboards ---
+    # Dashboards
 
     @app.get("/dashboard")
     def dashboard():
@@ -1025,38 +994,29 @@ def create_app():
             return redirect(url_for("manager_dashboard"))
 
         if role == "Freelancer":
-            freelancer_id = g.user["FreelancerID"]
-            profile = auth_service.get_freelancer_profile(freelancer_id)
-            owned_services = catalog_service.list_services(freelancer_id=freelancer_id, active_only=False)
-            requests_list = catalog_service.list_service_requests_for_freelancer(freelancer_id)
-            proposals_list = project_service.list_freelancer_proposals(freelancer_id)
-            assignments_list = project_service.list_freelancer_assignments(freelancer_id)
+            fid = g.user["FreelancerID"]
             return render_template(
                 "dashboard.html",
-                profile=profile,
-                owned_services=owned_services,
-                requests=requests_list,
-                proposals=proposals_list,
-                assignments=assignments_list,
+                profile=auth_service.get_freelancer_profile(fid),
+                owned_services=catalog_service.list_services(freelancer_id=fid, active_only=False),
+                requests=catalog_service.list_service_requests_for_freelancer(fid),
+                proposals=project_service.list_freelancer_proposals(fid),
+                assignments=project_service.list_freelancer_assignments(fid),
             )
 
-        client_id = g.user["ClientID"]
-        profile = auth_service.get_client_profile(g.user["UserID"])
-        requests_list = catalog_service.list_service_requests_for_client(client_id)
-        projects_list = project_service.list_client_projects(client_id)
+        cid = g.user["ClientID"]
         return render_template(
             "dashboard.html",
-            profile=profile,
-            requests=requests_list,
-            projects=projects_list,
+            profile=auth_service.get_client_profile(g.user["UserID"]),
+            requests=catalog_service.list_service_requests_for_client(cid),
+            projects=project_service.list_client_projects(cid),
         )
 
-    # --- Administrator & Manager Views ---
+    # Admin & manager views
 
     @app.get("/admin")
     @role_required("Administrator")
     def admin_dashboard():
-        # Admin list parameters are users, categories, skills, services, disputes, and refundable_payments + _limit/_offset.
         list_specs = (
             ("users", "Users", admin_service.count_users),
             ("categories", "Categories", lambda: catalog_service.count_categories(active_only=False)),
@@ -1065,14 +1025,7 @@ def create_app():
             ("disputes", "Disputes", admin_service.count_disputes),
             ("refundable_payments", "Refundable-Payments", admin_service.count_refundable_payments),
         )
-        paginations = {}
-        totals = {
-            label: count() for _, label, count in list_specs
-        }
-        for prefix, label, _ in list_specs:
-            list_limit, requested_offset = _pagination_args(prefix)
-            paginations[prefix] = _pagination_state(totals[label], list_limit, requested_offset)
-        default_limit, default_offset = _pagination_args()
+        paginations = _build_multi_pagination(list_specs)
         response = app.make_response(render_template(
             "admin.html",
             users=admin_service.list_users(paginations["users"]["limit"], paginations["users"]["offset"]),
@@ -1086,9 +1039,7 @@ def create_app():
             services=catalog_service.list_services(
                 active_only=False, limit=paginations["services"]["limit"], offset=paginations["services"]["offset"]
             ),
-            disputes=admin_service.list_disputes(
-                paginations["disputes"]["limit"], paginations["disputes"]["offset"]
-            ),
+            disputes=admin_service.list_disputes(paginations["disputes"]["limit"], paginations["disputes"]["offset"]),
             refundable_payments=admin_service.list_refundable_payments(
                 paginations["refundable_payments"]["limit"], paginations["refundable_payments"]["offset"]
             ),
@@ -1096,12 +1047,7 @@ def create_app():
             user_statuses=admin_service.VALID_USER_STATUSES,
             dispute_statuses=admin_service.VALID_DISPUTE_STATUSES,
         ))
-        _set_pagination_headers(response, default_limit, default_offset, {})
-        for prefix, state in paginations.items():
-            response.headers[f"X-Limit-{prefix.replace('_', '-').title()}"] = str(state["limit"])
-            response.headers[f"X-Offset-{prefix.replace('_', '-').title()}"] = str(state["offset"])
-            response.headers[f"X-Total-Count-{prefix.replace('_', '-').title()}"] = str(state["total"])
-        return response
+        return _add_multi_pagination_headers(response, paginations)
 
     @app.post("/admin/users/<int:user_id>/status")
     @role_required("Administrator")
@@ -1126,19 +1072,18 @@ def create_app():
         except (ValueError, db.DatabaseError) as error:
             flash(str(error), "error")
         else:
-            flash("AI category added.", "success")
+            flash("Category added.", "success")
         return redirect(url_for("admin_dashboard"))
 
     @app.post("/admin/categories/<int:category_id>/toggle")
     @role_required("Administrator")
     def admin_toggle_category(category_id):
-        is_active = form_value("is_active") == "1"
         try:
-            admin_service.toggle_category(category_id, is_active)
+            admin_service.toggle_category(category_id, form_value("is_active") == "1")
         except db.DatabaseError as error:
             flash(str(error), "error")
         else:
-            flash("AI category updated.", "success")
+            flash("Category updated.", "success")
         return redirect(url_for("admin_dashboard"))
 
     @app.post("/admin/skills")
@@ -1154,19 +1099,18 @@ def create_app():
         except (ValueError, db.DatabaseError) as error:
             flash(str(error), "error")
         else:
-            flash("AI skill added.", "success")
+            flash("Skill added.", "success")
         return redirect(url_for("admin_dashboard"))
 
     @app.post("/admin/skills/<int:skill_id>/toggle")
     @role_required("Administrator")
     def admin_toggle_skill(skill_id):
-        is_active = form_value("is_active") == "1"
         try:
-            admin_service.toggle_skill(skill_id, is_active)
+            admin_service.toggle_skill(skill_id, form_value("is_active") == "1")
         except db.DatabaseError as error:
             flash(str(error), "error")
         else:
-            flash("AI skill updated.", "success")
+            flash("Skill updated.", "success")
         return redirect(url_for("admin_dashboard"))
 
     @app.post("/admin/services/<int:service_id>/status")
@@ -1177,7 +1121,7 @@ def create_app():
         except (ValueError, db.DatabaseError) as error:
             flash(str(error), "error")
         else:
-            flash("AI service status updated.", "success")
+            flash("Service status updated.", "success")
         return redirect(url_for("admin_dashboard"))
 
     @app.post("/admin/disputes/<int:dispute_id>")
@@ -1210,18 +1154,12 @@ def create_app():
     @app.get("/manager")
     @role_required("Manager", "Administrator")
     def manager_dashboard():
-        # Manager list parameters are freelancer_summaries, client_summaries, and project_payments + _limit/_offset.
         list_specs = (
             ("freelancer_summaries", "Freelancers", admin_service.count_freelancer_summaries),
             ("client_summaries", "Clients", admin_service.count_client_summaries),
             ("project_payments", "Project-Payments", admin_service.count_project_payment_summaries),
         )
-        totals = {label: count() for _, label, count in list_specs}
-        paginations = {}
-        for prefix, label, _ in list_specs:
-            list_limit, requested_offset = _pagination_args(prefix)
-            paginations[prefix] = _pagination_state(totals[label], list_limit, requested_offset)
-        default_limit, default_offset = _pagination_args()
+        paginations = _build_multi_pagination(list_specs)
         response = app.make_response(render_template(
             "manager.html",
             analytics=admin_service.get_platform_analytics(),
@@ -1236,12 +1174,7 @@ def create_app():
             ),
             **{f"{name}_pagination": state for name, state in paginations.items()},
         ))
-        _set_pagination_headers(response, default_limit, default_offset, {})
-        for prefix, state in paginations.items():
-            response.headers[f"X-Limit-{prefix.replace('_', '-').title()}"] = str(state["limit"])
-            response.headers[f"X-Offset-{prefix.replace('_', '-').title()}"] = str(state["offset"])
-            response.headers[f"X-Total-Count-{prefix.replace('_', '-').title()}"] = str(state["total"])
-        return response
+        return _add_multi_pagination_headers(response, paginations)
 
     return app
 
