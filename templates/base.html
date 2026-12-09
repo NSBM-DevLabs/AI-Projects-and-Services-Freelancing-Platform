@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}AI Projects and Services{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/franken-ui/core.min.css') }}">
-    <script src="{{ url_for('static', filename='home-theme.js') }}" defer></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
     {% if request.endpoint in ('dashboard', 'edit_profile', 'public_profile', 'admin_dashboard', 'manager_dashboard') %}
@@ -44,7 +43,6 @@
                     <a href="{{ url_for('signup', role='client') }}">Sign up as Client</a>
                     <a class="uk-btn uk-btn-default" href="{{ url_for('signup', role='freelancer') }}">Become a Freelancer</a>
                 {% endif %}
-                <button id="theme-toggle" class="uk-btn uk-btn-default" type="button" hidden>Switch to dark mode</button>
             </nav>
         </div>
     </header>

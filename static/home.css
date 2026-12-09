@@ -11,22 +11,6 @@
     --home-action-hover: #163b4d;
 }
 
-:root[data-theme="dark"] .marketplace-ui {
-    color-scheme: dark;
-    --background: #15191e;
-    --surface: #202830;
-    --text: #f2f6fa;
-    --muted: #bbc6d0;
-    --accent: #a5d7ef;
-    --accent-hover: #c5e8fa;
-    --accent-surface: #263645;
-    --border: #3e4b56;
-    --home-action: #295f7a;
-    --home-action-hover: #214d64;
-    --uk-card-color: var(--text);
-    --uk-form-placeholder-color: var(--muted);
-}
-
 .marketplace-ui .brand {
     display: inline-flex;
     align-items: center;
