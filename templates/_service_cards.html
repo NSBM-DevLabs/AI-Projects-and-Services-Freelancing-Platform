@@ -1,33 +1,69 @@
 {% if services %}
     {% set catalog_page = request.endpoint == 'services' %}
-    {% set photos = {'Natural Language Processing': 'classifier.webp', 'Computer Vision': 'vision.webp', 'Data Analytics': 'analytics.webp'} %}
-    <div class="grid gig-grid">
+    <div class="{% if catalog_page %}flk-service-list{% else %}grid gig-grid{% endif %}">
         {% for service in services %}
-            <article class="uk-card panel gig-card stack{% if catalog_page %} catalog-service{% endif %}">
-                {% if catalog_page %}
-                <img class="catalog-photo" src="{{ url_for('static', filename='images/' ~ photos.get(service.CategoryName, 'workspace.webp')) }}"
-                     alt="" loading="lazy" width="900" height="560">
+            {% if catalog_page %}
+                {% if service.CategoryName == 'Natural Language Processing' %}
+                    {% set dot_class = 'flk-dot-blue' %}
+                {% elif service.CategoryName == 'Computer Vision' %}
+                    {% set dot_class = 'flk-dot-green' %}
+                {% elif service.CategoryName == 'Data Analytics' %}
+                    {% set dot_class = 'flk-dot-orange' %}
+                {% else %}
+                    {% set dot_class = 'flk-dot-red' %}
                 {% endif %}
-                <p class="uk-label category">{{ service.CategoryName }}</p>
-                <h2><a href="{{ url_for('service_detail', service_id=service.ServiceID) }}">{{ service.Title }}</a></h2>
-                <p class="muted">{{ service.Description|truncate(150) }}</p>
-                <p class="muted">
-                    {{ service.DeliveryDays }} {{ 'day' if service.DeliveryDays == 1 else 'days' }} delivery
-                    {% if service.AverageRating is not none %}
-                        · ★ {{ "%.2f"|format(service.AverageRating) }}
-                    {% endif %}
-                </p>
-                <div class="gig-card-meta">
-                    <a href="{{ url_for('public_profile', freelancer_id=service.FreelancerID) }}">{{ service.FreelancerName }}</a>
-                    <span><strong>USD {{ "%.2f"|format(service.Price) }}</strong></span>
-                </div>
-                {% if catalog_page %}
-                <a class="uk-btn uk-btn-primary" href="{{ url_for('service_detail', service_id=service.ServiceID) }}"
-                   aria-label="View service: {{ service.Title }}">View service</a>
-                {% endif %}
-            </article>
+                <article class="flk-service-card">
+                    <div class="flk-service-top">
+                        <span class="flk-cat-pill">
+                            <span class="flk-dot {{ dot_class }}" aria-hidden="true"></span>
+                            {{ service.CategoryName }}
+                        </span>
+                        {% if service.AverageRating is not none %}
+                            <span class="flk-rating">★ {{ "%.2f"|format(service.AverageRating) }}</span>
+                        {% endif %}
+                    </div>
+
+                    <h2><a href="{{ url_for('service_detail', service_id=service.ServiceID) }}">{{ service.Title }}</a></h2>
+                    <p class="flk-service-desc">{{ service.Description|truncate(150) }}</p>
+
+                    <div class="flk-service-foot">
+                        <div class="flk-service-meta">
+                            <a class="flk-freelancer" href="{{ url_for('public_profile', freelancer_id=service.FreelancerID) }}">{{ service.FreelancerName }}</a>
+                            <span class="flk-delivery">{{ service.DeliveryDays }} {{ 'day' if service.DeliveryDays == 1 else 'days' }}</span>
+                        </div>
+                        <span class="flk-price">USD {{ "%.2f"|format(service.Price) }}</span>
+                    </div>
+
+                    <a class="flk-btn flk-btn-blue flk-card-cta" href="{{ url_for('service_detail', service_id=service.ServiceID) }}"
+                       aria-label="View service: {{ service.Title }}">View package</a>
+                </article>
+            {% else %}
+                <article class="uk-card panel gig-card stack">
+                    <p class="uk-label category">{{ service.CategoryName }}</p>
+                    <h2><a href="{{ url_for('service_detail', service_id=service.ServiceID) }}">{{ service.Title }}</a></h2>
+                    <p class="muted">{{ service.Description|truncate(150) }}</p>
+                    <p class="muted">
+                        {{ service.DeliveryDays }} {{ 'day' if service.DeliveryDays == 1 else 'days' }} delivery
+                        {% if service.AverageRating is not none %}
+                            · ★ {{ "%.2f"|format(service.AverageRating) }}
+                        {% endif %}
+                    </p>
+                    <div class="gig-card-meta">
+                        <a href="{{ url_for('public_profile', freelancer_id=service.FreelancerID) }}">{{ service.FreelancerName }}</a>
+                        <span><strong>USD {{ "%.2f"|format(service.Price) }}</strong></span>
+                    </div>
+                </article>
+            {% endif %}
         {% endfor %}
     </div>
 {% else %}
-    <p class="panel muted">No matching AI services found.</p>
+    <div class="{% if request.endpoint == 'services' %}flk-state{% else %}panel muted{% endif %}" role="status">
+        <p>No matching packages found. Try clearing your filters or check open project briefs.</p>
+        {% if request.endpoint == 'services' %}
+        <div class="flk-state-actions">
+            <a class="flk-btn flk-btn-blue" href="{{ url_for('services') }}">Reset filters</a>
+            <a class="flk-btn flk-btn-orange" href="{{ url_for('projects') }}">Browse briefs</a>
+        </div>
+        {% endif %}
+    </div>
 {% endif %}

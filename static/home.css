@@ -125,11 +125,12 @@
 }
 
 /* ==========================================================================
-   freelancer.lk — Home Page (Airy White + Light Blue Fade + 50% Curves)
+   freelancer.lk — Shared Theme (Home + Migrated Pages via body.flk-page)
    Palette: #78BAEE (light blue), #00B58B (green), #EC772C (orange), #F65565 (red)
    ========================================================================== */
 
-body.home {
+body.home,
+body.flk-page {
     --flk-bg: #ffffff;
     --flk-ink: #0f2942;
     --flk-muted: #52677a;
@@ -151,39 +152,48 @@ body.home {
     font-family: "Plus Jakarta Sans", ui-sans-serif, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
-/* Subtle 4-color SriLankan Airlines inspired top accent bar */
-body.home .brand-stripe {
+body.home .brand-stripe,
+body.flk-page .brand-stripe {
     display: grid;
     grid-template-columns: 58fr 14fr 14fr 14fr;
     height: 4px;
     width: 100%;
 }
 
-body.home .brand-stripe span:nth-child(1) { background: var(--flk-blue); }
-body.home .brand-stripe span:nth-child(2) { background: var(--flk-green); }
-body.home .brand-stripe span:nth-child(3) { background: var(--flk-orange); }
-body.home .brand-stripe span:nth-child(4) { background: var(--flk-red); }
+body.home .brand-stripe span:nth-child(1),
+body.flk-page .brand-stripe span:nth-child(1) { background: var(--flk-blue); }
+body.home .brand-stripe span:nth-child(2),
+body.flk-page .brand-stripe span:nth-child(2) { background: var(--flk-green); }
+body.home .brand-stripe span:nth-child(3),
+body.flk-page .brand-stripe span:nth-child(3) { background: var(--flk-orange); }
+body.home .brand-stripe span:nth-child(4),
+body.flk-page .brand-stripe span:nth-child(4) { background: var(--flk-red); }
 
-body.home .container {
+body.home .container,
+body.flk-page .container {
     width: min(72rem, calc(100% - 2.5rem));
 }
 
-body.home main.container {
+body.home main.container,
+body.flk-page main.container {
     padding-block: 0 clamp(2.5rem, 5vw, 4rem);
 }
 
 /* Header */
-body.home .site-header {
+body.home .site-header,
+body.flk-page .site-header {
     background: var(--flk-bg);
     border-bottom: 1px solid var(--flk-border);
 }
 
-body.home .site-bar {
+body.home .site-bar,
+body.flk-page .site-bar {
     padding-block: 1rem;
     gap: 1rem 2rem;
 }
 
-body.home .brand {
+body.home .brand,
+body.flk-page .brand {
     color: var(--flk-ink);
     font-size: 1.2rem;
     font-weight: 700;
@@ -191,11 +201,13 @@ body.home .brand {
     gap: 0;
 }
 
-body.home .brand-dot {
+body.home .brand-dot,
+body.flk-page .brand-dot {
     color: var(--flk-orange);
 }
 
-body.home .site-nav {
+body.home .site-nav,
+body.flk-page .site-nav {
     flex: 1 1 auto;
     justify-content: flex-end;
     gap: 0.75rem 1.5rem;
@@ -203,18 +215,24 @@ body.home .site-nav {
 }
 
 body.home a,
-body.home button {
+body.home button,
+body.flk-page a,
+body.flk-page button {
     transition: none !important;
 }
 
 body.home .site-nav a,
-body.home .site-nav .text-button {
+body.home .site-nav .text-button,
+body.flk-page .site-nav a,
+body.flk-page .site-nav .text-button {
     color: var(--flk-muted);
     font-weight: 500;
 }
 
 body.home .site-nav a:hover,
-body.home .site-nav .text-button:hover {
+body.home .site-nav .text-button:hover,
+body.flk-page .site-nav a:hover,
+body.flk-page .site-nav .text-button:hover {
     color: var(--flk-ink);
     text-decoration: none;
 }
@@ -223,7 +241,8 @@ body.home .site-nav [aria-current="page"] {
     display: none;
 }
 
-body.home .site-nav .uk-btn-default {
+body.home .site-nav .uk-btn-default,
+body.flk-page .site-nav .uk-btn-default {
     background: var(--flk-blue);
     border: 0;
     color: var(--flk-ink);
@@ -233,7 +252,8 @@ body.home .site-nav .uk-btn-default {
     min-height: 2.5rem;
 }
 
-body.home .site-nav .uk-btn-default:hover {
+body.home .site-nav .uk-btn-default:hover,
+body.flk-page .site-nav .uk-btn-default:hover {
     background: var(--flk-blue-hover);
     color: var(--flk-ink);
 }
@@ -250,7 +270,7 @@ body.home .site-nav .uk-btn-default:hover {
     border: 0;
 }
 
-/* Full-bleed soft light-blue fade hero matching reference layout */
+/* Home Hero */
 body.home .flk-hero {
     position: relative;
     width: 100vw;
@@ -277,7 +297,6 @@ body.home .flk-hero h1 {
     color: var(--flk-ink);
 }
 
-/* Search input + circular 50%-curved action button */
 body.home .flk-search {
     display: flex;
     align-items: center;
@@ -327,7 +346,6 @@ body.home .flk-search-btn:hover {
     background: var(--flk-green-hover);
 }
 
-/* Centered category pills */
 body.home .flk-pills {
     display: flex;
     flex-wrap: wrap;
@@ -355,7 +373,88 @@ body.home .flk-pill:hover {
     color: var(--flk-ink);
 }
 
-/* Featured services section */
+/* Inner Page Hero Banner (Services, Projects, etc.) */
+body.flk-page .flk-page-hero {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    padding: clamp(2.25rem, 5vw, 3.5rem) 1.25rem clamp(1.75rem, 4vw, 2.5rem);
+    background: linear-gradient(180deg, rgba(120, 186, 238, 0.16) 0%, #ffffff 100%);
+}
+
+body.flk-page .flk-page-hero-inner {
+    width: min(72rem, calc(100% - 0rem));
+    margin-inline: auto;
+}
+
+body.flk-page .flk-page-hero h1 {
+    font-size: clamp(1.9rem, 3.8vw, 2.75rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--flk-ink);
+}
+
+body.flk-page .flk-page-lead {
+    margin-top: 0.55rem;
+    color: var(--flk-muted);
+    font-size: 1rem;
+    max-width: 54ch;
+}
+
+/* Filter Bar (Services / Projects) */
+body.flk-page .flk-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.85rem 1rem;
+    padding: 1.15rem 1.35rem;
+    margin-bottom: 1.75rem;
+    border: 1px solid var(--flk-border);
+    border-radius: 1.25rem;
+    background: #ffffff;
+}
+
+body.flk-page .flk-filter-field {
+    display: grid;
+    gap: 0.35rem;
+    flex: 1 1 13rem;
+}
+
+body.flk-page .flk-filter-grow {
+    flex: 2 1 18rem;
+}
+
+body.flk-page .flk-filter-field label {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--flk-ink);
+}
+
+body.flk-page .flk-input,
+body.flk-page .flk-select {
+    width: 100%;
+    height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--flk-border);
+    border-radius: 999px;
+    background: #ffffff;
+    color: var(--flk-ink);
+    font-size: 0.93rem;
+}
+
+body.flk-page .flk-input:focus,
+body.flk-page .flk-select:focus {
+    outline: none;
+    border-color: var(--flk-border-hover);
+    box-shadow: 0 0 0 3px rgba(207, 214, 223, 0.35);
+}
+
+body.flk-page .flk-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+}
+
+/* Shared Service Cards */
 body.home .flk-services-sec {
     margin-top: clamp(2.5rem, 5vw, 3.75rem);
 }
@@ -387,13 +486,15 @@ body.home .flk-see-all:hover {
     text-decoration: underline;
 }
 
-body.home .flk-service-list {
+body.home .flk-service-list,
+body.flk-page .flk-service-list {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.25rem;
 }
 
-body.home .flk-service-card {
+body.home .flk-service-card,
+body.flk-page .flk-service-card {
     display: flex;
     flex-direction: column;
     gap: 0.7rem;
@@ -403,18 +504,21 @@ body.home .flk-service-card {
     background: #ffffff;
 }
 
-body.home .flk-service-card:hover {
+body.home .flk-service-card:hover,
+body.flk-page .flk-service-card:hover {
     border-color: var(--flk-border-hover);
 }
 
-body.home .flk-service-top {
+body.home .flk-service-top,
+body.flk-page .flk-service-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
 }
 
-body.home .flk-cat-pill {
+body.home .flk-cat-pill,
+body.flk-page .flk-cat-pill {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
@@ -427,46 +531,57 @@ body.home .flk-cat-pill {
     font-weight: 600;
 }
 
-body.home .flk-dot {
+body.home .flk-dot,
+body.flk-page .flk-dot {
     width: 0.45rem;
     height: 0.45rem;
     border-radius: 50%;
 }
 
-body.home .flk-dot-blue { background: var(--flk-blue); }
-body.home .flk-dot-green { background: var(--flk-green); }
-body.home .flk-dot-orange { background: var(--flk-orange); }
-body.home .flk-dot-red { background: var(--flk-red); }
+body.home .flk-dot-blue,
+body.flk-page .flk-dot-blue { background: var(--flk-blue); }
+body.home .flk-dot-green,
+body.flk-page .flk-dot-green { background: var(--flk-green); }
+body.home .flk-dot-orange,
+body.flk-page .flk-dot-orange { background: var(--flk-orange); }
+body.home .flk-dot-red,
+body.flk-page .flk-dot-red { background: var(--flk-red); }
 
-body.home .flk-rating {
+body.home .flk-rating,
+body.flk-page .flk-rating {
     font-size: 0.86rem;
     font-weight: 600;
     color: var(--flk-ink);
 }
 
-body.home .flk-service-card h3 {
+body.home .flk-service-card h3,
+body.flk-page .flk-service-card h2 {
     margin: 0.15rem 0 0;
     font-size: 1.12rem;
     font-weight: 700;
     line-height: 1.32;
 }
 
-body.home .flk-service-card h3 a {
+body.home .flk-service-card h3 a,
+body.flk-page .flk-service-card h2 a {
     color: var(--flk-ink);
     text-decoration: none;
 }
 
-body.home .flk-service-card h3 a:hover {
+body.home .flk-service-card h3 a:hover,
+body.flk-page .flk-service-card h2 a:hover {
     color: var(--flk-link);
 }
 
-body.home .flk-service-desc {
+body.home .flk-service-desc,
+body.flk-page .flk-service-desc {
     font-size: 0.91rem;
     line-height: 1.55;
     color: var(--flk-muted);
 }
 
-body.home .flk-service-foot {
+body.home .flk-service-foot,
+body.flk-page .flk-service-foot {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -476,7 +591,8 @@ body.home .flk-service-foot {
     border-top: 1px solid var(--flk-border);
 }
 
-body.home .flk-service-meta {
+body.home .flk-service-meta,
+body.flk-page .flk-service-meta {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -484,30 +600,40 @@ body.home .flk-service-meta {
     font-size: 0.86rem;
 }
 
-body.home .flk-freelancer {
+body.home .flk-freelancer,
+body.flk-page .flk-freelancer {
     color: var(--flk-ink);
     font-weight: 600;
     text-decoration: none;
 }
 
-body.home .flk-freelancer:hover {
+body.home .flk-freelancer:hover,
+body.flk-page .flk-freelancer:hover {
     color: var(--flk-link);
     text-decoration: underline;
 }
 
-body.home .flk-delivery {
+body.home .flk-delivery,
+body.flk-page .flk-delivery {
     color: var(--flk-muted);
 }
 
-body.home .flk-price {
+body.home .flk-price,
+body.flk-page .flk-price {
     font-size: 0.96rem;
     font-weight: 700;
     color: var(--flk-ink);
     white-space: nowrap;
 }
 
+body.flk-page .flk-card-cta {
+    width: 100%;
+    margin-top: 0.25rem;
+}
+
 /* Action pill buttons — borderless, 50% pill curve, high-contrast ink */
-body.home .flk-btn {
+body.home .flk-btn,
+body.flk-page .flk-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -522,64 +648,100 @@ body.home .flk-btn {
     cursor: pointer;
 }
 
-body.home .flk-btn-blue {
+body.home .flk-btn-blue,
+body.flk-page .flk-btn-blue {
     background: var(--flk-blue);
     color: var(--flk-ink);
 }
 
-body.home .flk-btn-blue:hover {
+body.home .flk-btn-blue:hover,
+body.flk-page .flk-btn-blue:hover {
     background: var(--flk-blue-hover);
     color: var(--flk-ink);
 }
 
-body.home .flk-btn-green {
+body.home .flk-btn-green,
+body.flk-page .flk-btn-green {
     background: var(--flk-green);
     color: #05241c;
 }
 
-body.home .flk-btn-green:hover {
+body.home .flk-btn-green:hover,
+body.flk-page .flk-btn-green:hover {
     background: var(--flk-green-hover);
     color: #05241c;
 }
 
-body.home .flk-btn-orange {
+body.home .flk-btn-orange,
+body.flk-page .flk-btn-orange {
     background: var(--flk-orange);
     color: #1f0e03;
 }
 
-body.home .flk-btn-orange:hover {
+body.home .flk-btn-orange:hover,
+body.flk-page .flk-btn-orange:hover {
     background: var(--flk-orange-hover);
     color: #1f0e03;
 }
 
-body.home .flk-btn-red {
+body.home .flk-btn-red,
+body.flk-page .flk-btn-red {
     background: var(--flk-red);
     color: #21070a;
 }
 
-body.home .flk-btn-red:hover {
+body.home .flk-btn-red:hover,
+body.flk-page .flk-btn-red:hover {
     background: var(--flk-red-hover);
     color: #21070a;
 }
 
 /* Empty & offline states */
-body.home .flk-state {
+body.home .flk-state,
+body.flk-page .flk-state {
     padding: 1.65rem 1.75rem;
     border: 1px solid var(--flk-border);
     border-radius: 1.25rem;
     background: #ffffff;
 }
 
-body.home .flk-state p {
+body.home .flk-state p,
+body.flk-page .flk-state p {
     color: var(--flk-ink);
     max-width: 56ch;
 }
 
-body.home .flk-state-actions {
+body.home .flk-state-actions,
+body.flk-page .flk-state-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
     margin-top: 1.1rem;
+}
+
+/* Pagination on migrated pages */
+body.flk-page .pagination {
+    margin-top: 2rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--flk-border);
+}
+
+body.flk-page .pagination-link {
+    border-radius: 999px;
+    border-color: var(--flk-border);
+    background: #ffffff;
+    color: var(--flk-ink);
+    padding-inline: 1.15rem;
+}
+
+body.flk-page .pagination-link:hover:not(.pagination-disabled) {
+    border-color: var(--flk-border-hover);
+    background: #ffffff;
+}
+
+body.flk-page .pagination-disabled {
+    color: var(--flk-muted);
+    background: #ffffff;
 }
 
 /* Two-lane Client / Freelancer split */
@@ -596,8 +758,6 @@ body.home .flk-lane {
     border-radius: 1.35rem;
     background: #ffffff;
 }
-
-
 
 body.home .flk-lane h2 {
     margin: 0;
@@ -622,14 +782,16 @@ body.home .flk-lane-actions {
     margin-top: 1.35rem;
 }
 
-body.home .flk-text-link {
+body.home .flk-text-link,
+body.flk-page .flk-text-link {
     font-size: 0.92rem;
     font-weight: 600;
     color: var(--flk-link);
     text-decoration: none;
 }
 
-body.home .flk-text-link:hover {
+body.home .flk-text-link:hover,
+body.flk-page .flk-text-link:hover {
     text-decoration: underline;
 }
 
@@ -686,7 +848,8 @@ body.home .flk-footer-nav a:hover {
 
 /* Responsive */
 @media (max-width: 900px) {
-    body.home .flk-service-list {
+    body.home .flk-service-list,
+    body.flk-page .flk-service-list {
         grid-template-columns: minmax(0, 1fr);
     }
 }

@@ -1,32 +1,39 @@
 {% extends "base.html" %}
-{% block title %}Browse AI Services · AI Projects and Services{% endblock %}
+{% block title %}Browse Packages · freelancer.lk{% endblock %}
+{% block body_class %} flk-page{% endblock %}
 {% block content %}
-<header class="page-heading marketplace-heading">
-    <h1>Browse AI services</h1>
-    <p class="muted">Explore fixed-price AI services offered by specialized freelancers.</p>
-</header>
-<form method="get" action="{{ url_for('services') }}" class="uk-card filter-bar panel">
-    <div class="field">
-        <label for="q">Search</label>
-        <input class="uk-input" id="q" name="q" maxlength="100" placeholder="Search title, category, or description" value="{{ search }}">
+<section class="flk-page-hero" aria-labelledby="services-page-title">
+    <div class="flk-page-hero-inner">
+        <h1 id="services-page-title">Browse packages</h1>
+        <p class="flk-page-lead">Fixed-scope engineering and data packages from builders across Colombo, Kandy, and Galle.</p>
     </div>
-    <div class="field">
-        <label for="category">AI category</label>
-        <select class="uk-select" id="category" name="category">
+</section>
+
+<form method="get" action="{{ url_for('services') }}" class="flk-filter-bar" role="search">
+    <div class="flk-filter-field flk-filter-grow">
+        <label for="q">Search</label>
+        <input class="flk-input" id="q" name="q" type="search" maxlength="100"
+               placeholder="Sinhala OCR, forecasting, dashboard..." value="{{ search }}">
+    </div>
+    <div class="flk-filter-field">
+        <label for="category">Category</label>
+        <select class="flk-select" id="category" name="category">
             <option value="">All categories</option>
             {% for cat in categories %}
             <option value="{{ cat.CategoryID }}" {% if selected_category == cat.CategoryID %}selected{% endif %}>{{ cat.CategoryName }}</option>
             {% endfor %}
         </select>
     </div>
-    <div class="actions">
-        <button class="uk-btn uk-btn-primary" type="submit">Filter</button>
+    <div class="flk-filter-actions">
+        <button class="flk-btn flk-btn-green" type="submit">Filter</button>
         {% if search or selected_category %}
-        <a href="{{ url_for('services') }}">Clear</a>
+        <a class="flk-text-link" href="{{ url_for('services') }}">Clear</a>
         {% endif %}
     </div>
 </form>
+
 {% include "_service_cards.html" %}
+
 {% with pagination=services_pagination, endpoint='services', limit_param='limit', offset_param='offset', label='Services' %}
 {% include "_pagination.html" %}
 {% endwith %}

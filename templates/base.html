@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}AI Projects and Services{% endblock %}</title>
+    <title>{% block title %}freelancer.lk{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/franken-ui/core.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
@@ -12,11 +12,14 @@
     {% endif %}
     {% block head %}{% endblock %}
 </head>
-<body class="marketplace-ui">
+<body class="marketplace-ui{% if request.endpoint == 'home' %} home{% endif %}{% block body_class %}{% endblock %}">
+    {% if request.endpoint == 'home' or request.endpoint in ('services',) %}
+    <div class="brand-stripe" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    {% endif %}
     <a class="skip-link" href="#content">Skip to content</a>
     <header class="site-header">
         <div class="container site-bar">
-            <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='images/ai-freelancer.svg') }}" alt="" width="40" height="40"> AI Freelancer</a>
+            <a class="brand" href="{{ url_for('home') }}">freelancer<span class="brand-dot">.</span>lk</a>
             <nav class="site-nav" aria-label="Main navigation">
                 {% if request.endpoint == 'home' %}<a href="{{ url_for('home') }}" aria-current="page">Home</a>{% endif %}
                 <a href="{{ url_for('services') }}">Browse services</a>
