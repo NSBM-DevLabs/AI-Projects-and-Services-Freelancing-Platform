@@ -1,141 +1,104 @@
 import db
 
 
-def list_categories(active_only=True, *, limit=None, offset=0):
-    """Return AI categories ordered by name."""
-    where_clause = "WHERE IsActive = 1" if active_only else ""
+def list_categories(active_only=True, limit=None, offset=0):
+    where = "WHERE IsActive = 1" if active_only else ""
+    page = "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""
+    params = [offset, limit] if limit is not None else []
     return db.fetch_all(
         f"""
-        SELECT
-            CategoryID,
-            CategoryName,
-            Description,
-            IsActive
+        SELECT CategoryID, CategoryName, Description, IsActive
         FROM dbo.AICategory
-        {where_clause}
+        {where}
         ORDER BY CategoryName, CategoryID
-        {"OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""};
-        """
-        , *([offset, limit] if limit is not None else [])
+        {page};
+        """,
+        *params,
     )
 
 
 def count_categories(active_only=True):
-    where_clause = "WHERE IsActive = 1" if active_only else ""
-    row = db.fetch_one(f"SELECT COUNT_BIG(*) AS TotalCount FROM dbo.AICategory {where_clause};")
-    return row["TotalCount"]
+    where = "WHERE IsActive = 1" if active_only else ""
+    return db.fetch_one(f"SELECT COUNT_BIG(*) AS TotalCount FROM dbo.AICategory {where};")["TotalCount"]
 
 
-def list_skills(active_only=True, *, limit=None, offset=0):
-    """Return AI skills with category names."""
-    where_clause = "WHERE s.IsActive = 1 AND c.IsActive = 1" if active_only else ""
+def list_skills(active_only=True, limit=None, offset=0):
+    where = "WHERE s.IsActive = 1 AND c.IsActive = 1" if active_only else ""
+    page = "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""
+    params = [offset, limit] if limit is not None else []
     return db.fetch_all(
         f"""
-        SELECT
-            s.SkillID,
-            s.CategoryID,
-            c.CategoryName,
-            s.SkillName,
-            s.Description,
-            s.IsActive
+        SELECT s.SkillID, s.CategoryID, c.CategoryName, s.SkillName, s.Description, s.IsActive
         FROM dbo.AISkill AS s
-        INNER JOIN dbo.AICategory AS c
-            ON c.CategoryID = s.CategoryID
-        {where_clause}
+        INNER JOIN dbo.AICategory AS c ON c.CategoryID = s.CategoryID
+        {where}
         ORDER BY c.CategoryName, s.SkillName, s.SkillID
-        {"OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""};
-        """
-        , *([offset, limit] if limit is not None else [])
+        {page};
+        """,
+        *params,
     )
 
 
 def count_skills(active_only=True):
-    where_clause = "WHERE s.IsActive = 1 AND c.IsActive = 1" if active_only else ""
+    where = "WHERE s.IsActive = 1 AND c.IsActive = 1" if active_only else ""
     row = db.fetch_one(
         f"""
         SELECT COUNT_BIG(*) AS TotalCount
         FROM dbo.AISkill AS s
         INNER JOIN dbo.AICategory AS c ON c.CategoryID = s.CategoryID
-        {where_clause};
-        """,
+        {where};
+        """
     )
     return row["TotalCount"]
 
 
-def list_services(category_id=None, search=None, freelancer_id=None, active_only=True, *, limit=None, offset=0):
-    """List AI services with optional category, keyword, and freelancer filters."""
-    conditions = []
+def _service_filters(category_id=None, search=None, freelancer_id=None, active_only=True):
+    conds = []
     params = []
-
     if active_only:
-        conditions.append("s.Status = 'Active'")
-        conditions.append("u.Status = 'Active'")
-        conditions.append("c.IsActive = 1")
+        conds.extend(["s.Status = 'Active'", "u.Status = 'Active'", "c.IsActive = 1"])
     if category_id is not None:
-        conditions.append("s.CategoryID = ?")
+        conds.append("s.CategoryID = ?")
         params.append(category_id)
     if freelancer_id is not None:
-        conditions.append("s.FreelancerID = ?")
+        conds.append("s.FreelancerID = ?")
         params.append(freelancer_id)
     if search:
-        like_value = f"%{search.strip()}%"
-        conditions.append("(s.Title LIKE ? OR s.Description LIKE ? OR c.CategoryName LIKE ?)")
-        params.extend([like_value, like_value, like_value])
+        like = f"%{search.strip()}%"
+        conds.append("(s.Title LIKE ? OR s.Description LIKE ? OR c.CategoryName LIKE ?)")
+        params.extend([like, like, like])
+    where = f"WHERE {' AND '.join(conds)}" if conds else ""
+    return where, params
 
-    where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-    page_sql = "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""
+
+def list_services(category_id=None, search=None, freelancer_id=None, active_only=True, limit=None, offset=0):
+    where, params = _service_filters(category_id, search, freelancer_id, active_only)
+    page = "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" if limit is not None else ""
     if limit is not None:
         params.extend([offset, limit])
 
     return db.fetch_all(
         f"""
-        SELECT
-            s.ServiceID,
-            s.FreelancerID,
-            s.CategoryID,
-            c.CategoryName,
-            s.Title,
-            s.Description,
-            s.Price,
-            s.DeliveryDays,
-            s.ImageURL,
-            s.Status,
-            s.CreatedAt,
-            CONCAT(u.FirstName, N' ', u.LastName) AS FreelancerName,
-            f.ProfessionalTitle,
-            f.IsAvailable,
-            dbo.fn_CalculateFreelancerRating(f.FreelancerID) AS AverageRating
+        SELECT s.ServiceID, s.FreelancerID, s.CategoryID, c.CategoryName,
+               s.Title, s.Description, s.Price, s.DeliveryDays, s.ImageURL,
+               s.Status, s.CreatedAt,
+               CONCAT(u.FirstName, N' ', u.LastName) AS FreelancerName,
+               f.ProfessionalTitle, f.IsAvailable,
+               dbo.fn_CalculateFreelancerRating(f.FreelancerID) AS AverageRating
         FROM dbo.AIService AS s
-        INNER JOIN dbo.Freelancer AS f
-            ON f.FreelancerID = s.FreelancerID
-        INNER JOIN dbo.UserAccount AS u
-            ON u.UserID = f.UserID
-        INNER JOIN dbo.AICategory AS c
-            ON c.CategoryID = s.CategoryID
-        {where_sql}
+        INNER JOIN dbo.Freelancer AS f ON f.FreelancerID = s.FreelancerID
+        INNER JOIN dbo.UserAccount AS u ON u.UserID = f.UserID
+        INNER JOIN dbo.AICategory AS c ON c.CategoryID = s.CategoryID
+        {where}
         ORDER BY s.CreatedAt DESC, s.ServiceID DESC
-        {page_sql};
+        {page};
         """,
         *params,
     )
 
 
 def count_services(category_id=None, search=None, freelancer_id=None, active_only=True):
-    conditions = []
-    params = []
-    if active_only:
-        conditions.extend(["s.Status = 'Active'", "u.Status = 'Active'", "c.IsActive = 1"])
-    if category_id is not None:
-        conditions.append("s.CategoryID = ?")
-        params.append(category_id)
-    if freelancer_id is not None:
-        conditions.append("s.FreelancerID = ?")
-        params.append(freelancer_id)
-    if search:
-        like_value = f"%{search.strip()}%"
-        conditions.append("(s.Title LIKE ? OR s.Description LIKE ? OR c.CategoryName LIKE ?)")
-        params.extend([like_value, like_value, like_value])
-    where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+    where, params = _service_filters(category_id, search, freelancer_id, active_only)
     row = db.fetch_one(
         f"""
         SELECT COUNT_BIG(*) AS TotalCount
@@ -143,7 +106,7 @@ def count_services(category_id=None, search=None, freelancer_id=None, active_onl
         INNER JOIN dbo.Freelancer AS f ON f.FreelancerID = s.FreelancerID
         INNER JOIN dbo.UserAccount AS u ON u.UserID = f.UserID
         INNER JOIN dbo.AICategory AS c ON c.CategoryID = s.CategoryID
-        {where_sql};
+        {where};
         """,
         *params,
     )
@@ -151,34 +114,18 @@ def count_services(category_id=None, search=None, freelancer_id=None, active_onl
 
 
 def get_service(service_id):
-    """Fetch one AI service with freelancer and category details."""
     return db.fetch_one(
         """
-        SELECT
-            s.ServiceID,
-            s.FreelancerID,
-            f.UserID AS FreelancerUserID,
-            s.CategoryID,
-            c.CategoryName,
-            s.Title,
-            s.Description,
-            s.Price,
-            s.DeliveryDays,
-            s.ImageURL,
-            s.Status,
-            s.CreatedAt,
-            CONCAT(u.FirstName, N' ', u.LastName) AS FreelancerName,
-            u.Status AS FreelancerAccountStatus,
-            f.ProfessionalTitle,
-            f.IsAvailable,
-            dbo.fn_CalculateFreelancerRating(f.FreelancerID) AS AverageRating
+        SELECT s.ServiceID, s.FreelancerID, f.UserID AS FreelancerUserID,
+               s.CategoryID, c.CategoryName, s.Title, s.Description,
+               s.Price, s.DeliveryDays, s.ImageURL, s.Status, s.CreatedAt,
+               CONCAT(u.FirstName, N' ', u.LastName) AS FreelancerName,
+               u.Status AS FreelancerAccountStatus, f.ProfessionalTitle, f.IsAvailable,
+               dbo.fn_CalculateFreelancerRating(f.FreelancerID) AS AverageRating
         FROM dbo.AIService AS s
-        INNER JOIN dbo.Freelancer AS f
-            ON f.FreelancerID = s.FreelancerID
-        INNER JOIN dbo.UserAccount AS u
-            ON u.UserID = f.UserID
-        INNER JOIN dbo.AICategory AS c
-            ON c.CategoryID = s.CategoryID
+        INNER JOIN dbo.Freelancer AS f ON f.FreelancerID = s.FreelancerID
+        INNER JOIN dbo.UserAccount AS u ON u.UserID = f.UserID
+        INNER JOIN dbo.AICategory AS c ON c.CategoryID = s.CategoryID
         WHERE s.ServiceID = ?;
         """,
         service_id,
@@ -186,33 +133,20 @@ def get_service(service_id):
 
 
 def create_service(freelancer_id, category_id, title, description, price, delivery_days, image_url=None):
-    """Publish a new AI service listing with one price and delivery duration."""
-    clean_image = image_url.strip() if image_url and image_url.strip() else None
+    clean_img = image_url.strip() if image_url and image_url.strip() else None
 
     def insert_service(cursor):
-        cursor.execute(
-            "SELECT 1 FROM dbo.AICategory WHERE CategoryID = ? AND IsActive = 1;",
-            category_id,
-        )
+        cursor.execute("SELECT 1 FROM dbo.AICategory WHERE CategoryID = ? AND IsActive = 1;", category_id)
         if cursor.fetchone() is None:
             raise db.DatabaseError("Selected AI category is not active.")
-
         return db.fetch_scalar(
             cursor,
             """
             SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             INSERT INTO dbo.AIService (
-                FreelancerID,
-                CategoryID,
-                Title,
-                Description,
-                Price,
-                DeliveryDays,
-                ImageURL,
-                Status,
-                CreatedAt,
-                UpdatedAt
+                FreelancerID, CategoryID, Title, Description, Price,
+                DeliveryDays, ImageURL, Status, CreatedAt, UpdatedAt
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, 'Active', @Now, @Now);
             SELECT CONVERT(INT, SCOPE_IDENTITY());
@@ -223,44 +157,24 @@ def create_service(freelancer_id, category_id, title, description, price, delive
             description.strip(),
             price,
             delivery_days,
-            clean_image,
+            clean_img,
         )
 
     return db.run_transaction(insert_service)
 
 
-def update_service(
-    service_id,
-    freelancer_id,
-    category_id,
-    title,
-    description,
-    price,
-    delivery_days,
-    image_url=None,
-):
-    """Update an owned AI service listing."""
-    clean_image = image_url.strip() if image_url and image_url.strip() else None
+def update_service(service_id, freelancer_id, category_id, title, description, price, delivery_days, image_url=None):
+    clean_img = image_url.strip() if image_url and image_url.strip() else None
 
     def save_service(cursor):
-        cursor.execute(
-            "SELECT 1 FROM dbo.AICategory WHERE CategoryID = ? AND IsActive = 1;",
-            category_id,
-        )
+        cursor.execute("SELECT 1 FROM dbo.AICategory WHERE CategoryID = ? AND IsActive = 1;", category_id)
         if cursor.fetchone() is None:
             raise db.DatabaseError("Selected AI category is not active.")
-
         cursor.execute(
             """
             UPDATE dbo.AIService
-            SET
-                CategoryID = ?,
-                Title = ?,
-                Description = ?,
-                Price = ?,
-                DeliveryDays = ?,
-                ImageURL = ?,
-                UpdatedAt = SYSUTCDATETIME()
+            SET CategoryID = ?, Title = ?, Description = ?, Price = ?,
+                DeliveryDays = ?, ImageURL = ?, UpdatedAt = SYSUTCDATETIME()
             WHERE ServiceID = ? AND FreelancerID = ?;
             """,
             category_id,
@@ -268,7 +182,7 @@ def update_service(
             description.strip(),
             price,
             delivery_days,
-            clean_image,
+            clean_img,
             service_id,
             freelancer_id,
         )
@@ -279,19 +193,12 @@ def update_service(
 
 
 def set_service_status(service_id, freelancer_id, new_status):
-    """Toggle an owned AI service between Active and Inactive."""
     if new_status not in ("Active", "Inactive"):
         raise ValueError("Unsupported service status.")
 
     def update_status(cursor):
         cursor.execute(
-            """
-            UPDATE dbo.AIService
-            SET
-                Status = ?,
-                UpdatedAt = SYSUTCDATETIME()
-            WHERE ServiceID = ? AND FreelancerID = ?;
-            """,
+            "UPDATE dbo.AIService SET Status = ?, UpdatedAt = SYSUTCDATETIME() WHERE ServiceID = ? AND FreelancerID = ?;",
             new_status,
             service_id,
             freelancer_id,
@@ -303,26 +210,21 @@ def set_service_status(service_id, freelancer_id, new_status):
 
 
 def create_service_request(client_id, service_id, requirements, requested_amount, requested_delivery_days):
-    """Submit a client service request for an active AI service."""
     def insert_request(cursor):
         cursor.execute(
             """
-            SELECT
-                s.Status,
-                u.Status
+            SELECT s.Status, u.Status
             FROM dbo.AIService AS s
-            INNER JOIN dbo.Freelancer AS f
-                ON f.FreelancerID = s.FreelancerID
-            INNER JOIN dbo.UserAccount AS u
-                ON u.UserID = f.UserID
+            INNER JOIN dbo.Freelancer AS f ON f.FreelancerID = s.FreelancerID
+            INNER JOIN dbo.UserAccount AS u ON u.UserID = f.UserID
             WHERE s.ServiceID = ?;
             """,
             service_id,
         )
-        service_row = cursor.fetchone()
-        if service_row is None:
+        row = cursor.fetchone()
+        if row is None:
             raise db.DatabaseError("Service listing does not exist.")
-        if service_row[0] != "Active" or service_row[1] != "Active":
+        if row[0] != "Active" or row[1] != "Active":
             raise db.DatabaseError("This service is not currently accepting requests.")
 
         return db.fetch_scalar(
@@ -331,15 +233,8 @@ def create_service_request(client_id, service_id, requirements, requested_amount
             SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             INSERT INTO dbo.ServiceRequest (
-                ClientID,
-                ServiceID,
-                Requirements,
-                RequestedAmount,
-                RequestedDeliveryDays,
-                Status,
-                RequestedAt,
-                UpdatedAt,
-                DecisionAt
+                ClientID, ServiceID, Requirements, RequestedAmount,
+                RequestedDeliveryDays, Status, RequestedAt, UpdatedAt, DecisionAt
             )
             VALUES (?, ?, ?, ?, ?, 'Pending', @Now, @Now, NULL);
             SELECT CONVERT(INT, SCOPE_IDENTITY());
@@ -355,32 +250,18 @@ def create_service_request(client_id, service_id, requirements, requested_amount
 
 
 def list_service_requests_for_freelancer(freelancer_id):
-    """List incoming service requests for a freelancer's AI services."""
     return db.fetch_all(
         """
-        SELECT
-            sr.RequestID,
-            sr.ServiceID,
-            s.Title AS ServiceTitle,
-            sr.Requirements,
-            sr.RequestedAmount,
-            sr.RequestedDeliveryDays,
-            sr.Status,
-            sr.RequestedAt,
-            sr.DecisionAt,
-            CONCAT(cu.FirstName, N' ', cu.LastName) AS ClientName,
-            c.ClientType,
-            c.OrganizationName,
-            a.ProjectID
+        SELECT sr.RequestID, sr.ServiceID, s.Title AS ServiceTitle,
+               sr.Requirements, sr.RequestedAmount, sr.RequestedDeliveryDays,
+               sr.Status, sr.RequestedAt, sr.DecisionAt,
+               CONCAT(cu.FirstName, N' ', cu.LastName) AS ClientName,
+               c.ClientType, c.OrganizationName, a.ProjectID
         FROM dbo.ServiceRequest AS sr
-        INNER JOIN dbo.AIService AS s
-            ON s.ServiceID = sr.ServiceID
-        INNER JOIN dbo.Client AS c
-            ON c.ClientID = sr.ClientID
-        INNER JOIN dbo.UserAccount AS cu
-            ON cu.UserID = c.UserID
-        LEFT JOIN dbo.Assignment AS a
-            ON a.RequestID = sr.RequestID
+        INNER JOIN dbo.AIService AS s ON s.ServiceID = sr.ServiceID
+        INNER JOIN dbo.Client AS c ON c.ClientID = sr.ClientID
+        INNER JOIN dbo.UserAccount AS cu ON cu.UserID = c.UserID
+        LEFT JOIN dbo.Assignment AS a ON a.RequestID = sr.RequestID
         WHERE s.FreelancerID = ?
         ORDER BY sr.RequestedAt DESC, sr.RequestID DESC;
         """,
@@ -389,31 +270,17 @@ def list_service_requests_for_freelancer(freelancer_id):
 
 
 def list_service_requests_for_client(client_id):
-    """List outgoing service requests created by a client."""
     return db.fetch_all(
         """
-        SELECT
-            sr.RequestID,
-            sr.ServiceID,
-            s.Title AS ServiceTitle,
-            s.FreelancerID,
-            sr.Requirements,
-            sr.RequestedAmount,
-            sr.RequestedDeliveryDays,
-            sr.Status,
-            sr.RequestedAt,
-            sr.DecisionAt,
-            CONCAT(fu.FirstName, N' ', fu.LastName) AS FreelancerName,
-            a.ProjectID
+        SELECT sr.RequestID, sr.ServiceID, s.Title AS ServiceTitle, s.FreelancerID,
+               sr.Requirements, sr.RequestedAmount, sr.RequestedDeliveryDays,
+               sr.Status, sr.RequestedAt, sr.DecisionAt,
+               CONCAT(fu.FirstName, N' ', fu.LastName) AS FreelancerName, a.ProjectID
         FROM dbo.ServiceRequest AS sr
-        INNER JOIN dbo.AIService AS s
-            ON s.ServiceID = sr.ServiceID
-        INNER JOIN dbo.Freelancer AS f
-            ON f.FreelancerID = s.FreelancerID
-        INNER JOIN dbo.UserAccount AS fu
-            ON fu.UserID = f.UserID
-        LEFT JOIN dbo.Assignment AS a
-            ON a.RequestID = sr.RequestID
+        INNER JOIN dbo.AIService AS s ON s.ServiceID = sr.ServiceID
+        INNER JOIN dbo.Freelancer AS f ON f.FreelancerID = s.FreelancerID
+        INNER JOIN dbo.UserAccount AS fu ON fu.UserID = f.UserID
+        LEFT JOIN dbo.Assignment AS a ON a.RequestID = sr.RequestID
         WHERE sr.ClientID = ?
         ORDER BY sr.RequestedAt DESC, sr.RequestID DESC;
         """,
@@ -422,7 +289,6 @@ def list_service_requests_for_client(client_id):
 
 
 def accept_service_request(request_id, freelancer_user_id):
-    """Accept a pending service request through dbo.usp_AcceptServiceRequest."""
     def run_accept(cursor):
         return db.fetch_proc_one(
             cursor,
@@ -435,7 +301,6 @@ def accept_service_request(request_id, freelancer_user_id):
 
 
 def reject_service_request(request_id, freelancer_id):
-    """Reject a pending service request owned by the freelancer."""
     def run_reject(cursor):
         updated = db.fetch_scalar(
             cursor,
@@ -443,16 +308,10 @@ def reject_service_request(request_id, freelancer_id):
             SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             UPDATE sr
-            SET
-                sr.Status = 'Rejected',
-                sr.DecisionAt = @Now,
-                sr.UpdatedAt = @Now
+            SET sr.Status = 'Rejected', sr.DecisionAt = @Now, sr.UpdatedAt = @Now
             FROM dbo.ServiceRequest AS sr
-            INNER JOIN dbo.AIService AS s
-                ON s.ServiceID = sr.ServiceID
-            WHERE sr.RequestID = ?
-                AND s.FreelancerID = ?
-                AND sr.Status = 'Pending';
+            INNER JOIN dbo.AIService AS s ON s.ServiceID = sr.ServiceID
+            WHERE sr.RequestID = ? AND s.FreelancerID = ? AND sr.Status = 'Pending';
             SELECT @@ROWCOUNT;
             """,
             request_id,
@@ -465,7 +324,6 @@ def reject_service_request(request_id, freelancer_id):
 
 
 def cancel_service_request(request_id, client_id):
-    """Cancel a pending service request created by the client."""
     def run_cancel(cursor):
         updated = db.fetch_scalar(
             cursor,
@@ -473,13 +331,8 @@ def cancel_service_request(request_id, client_id):
             SET NOCOUNT ON;
             DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
             UPDATE dbo.ServiceRequest
-            SET
-                Status = 'Cancelled',
-                DecisionAt = @Now,
-                UpdatedAt = @Now
-            WHERE RequestID = ?
-                AND ClientID = ?
-                AND Status = 'Pending';
+            SET Status = 'Cancelled', DecisionAt = @Now, UpdatedAt = @Now
+            WHERE RequestID = ? AND ClientID = ? AND Status = 'Pending';
             SELECT @@ROWCOUNT;
             """,
             request_id,
