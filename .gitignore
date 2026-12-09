@@ -5,3 +5,6 @@ __pycache__/
 .env.*
 !.env.example
 .DS_Store
+
+# graphify knowledge graph (local build artifact)
+graphify-out/
