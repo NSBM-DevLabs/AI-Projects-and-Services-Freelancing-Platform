@@ -1,105 +1,110 @@
 {% extends "base.html" %}
-{% block title %}Post an AI Project{% endblock %}
+{% block title %}Post a project brief · freelancer.lk{% endblock %}
+{% block body_class %} flk-page{% endblock %}
 {% block content %}
-<section class="uk-card panel form-panel stack marketplace-form">
-    <header>
-        <h1>Post an AI project</h1>
-        <p class="muted">Describe your project scope, budget, deadline, requirements, and required AI skills.</p>
-    </header>
-    <form method="post" class="stack" data-project-form>
+<section class="flk-page-hero flk-page-hero-compact" aria-labelledby="project-form-title">
+    <div class="flk-page-hero-inner flk-form-card">
+        <a class="flk-back-link" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+        <h1 id="project-form-title">Post a project brief</h1>
+        <p class="flk-page-lead">Outline your scope, budget, deadline, deliverables, and required skills so builders can submit proposals.</p>
+    </div>
+</section>
+
+<section class="flk-card flk-form-card">
+    <form method="post" class="flk-form-stack" data-project-form>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="field">
+        <div class="flk-field">
             <label for="title">Project title</label>
-            <input class="uk-input" id="title" name="title" maxlength="200" required value="{{ request.form.get('title', '') }}">
+            <input class="flk-input" id="title" name="title" maxlength="200" required value="{{ request.form.get('title', '') }}">
         </div>
-        <div class="field">
-            <label for="category_id">AI category</label>
-            <select class="uk-select" id="category_id" name="category_id" required>
+        <div class="flk-field">
+            <label for="category_id">Category</label>
+            <select class="flk-select" id="category_id" name="category_id" required>
                 <option value="">Choose a category</option>
                 {% for cat in categories %}
                 <option value="{{ cat.CategoryID }}" {% if request.form.get('category_id') == cat.CategoryID|string %}selected{% endif %}>{{ cat.CategoryName }}</option>
                 {% endfor %}
             </select>
         </div>
-        <div class="split-fields">
-            <div class="field">
+        <div class="flk-split-fields">
+            <div class="flk-field">
                 <label for="budget">Budget (USD)</label>
-                <input class="uk-input" id="budget" name="budget" type="number" min="0.01" max="9999999.99" step="0.01" required value="{{ request.form.get('budget', '') }}">
+                <input class="flk-input" id="budget" name="budget" type="number" min="0.01" max="9999999.99" step="0.01" required value="{{ request.form.get('budget', '') }}">
             </div>
-            <div class="field">
+            <div class="flk-field">
                 <label for="deadline">Deadline (UTC)</label>
-                <input class="uk-input" id="deadline" name="deadline" type="date" required value="{{ request.form.get('deadline', '') }}">
+                <input class="flk-input" id="deadline" name="deadline" type="date" required value="{{ request.form.get('deadline', '') }}">
             </div>
         </div>
-        <div class="field">
+        <div class="flk-field">
             <label for="description">Project description</label>
-            <textarea class="uk-textarea" id="description" name="description" rows="5" maxlength="5000" required>{{ request.form.get('description', '') }}</textarea>
+            <textarea class="flk-textarea" id="description" name="description" rows="5" maxlength="5000" required>{{ request.form.get('description', '') }}</textarea>
         </div>
 
-        <section class="uk-card panel stack" data-requirements>
+        <section class="flk-stack" data-requirements>
             <h2>Project requirements (optional)</h2>
             {% for index in range(3) %}
-            <fieldset class="stack" data-req-row {% if index > 0 %}hidden{% endif %}>
+            <fieldset class="flk-fieldset flk-form-stack" data-req-row {% if index > 0 %}hidden{% endif %}>
                 <legend>Requirement {{ index + 1 }}</legend>
-                <div class="field">
+                <div class="flk-field">
                     <label for="req-title-{{ index }}">Title</label>
-                    <input class="uk-input" id="req-title-{{ index }}" name="requirement_title" maxlength="200">
+                    <input class="flk-input" id="req-title-{{ index }}" name="requirement_title" maxlength="200">
                 </div>
-                <div class="field">
+                <div class="flk-field">
                     <label for="req-desc-{{ index }}">Details</label>
-                    <textarea class="uk-textarea" id="req-desc-{{ index }}" name="requirement_description" rows="2" maxlength="2000"></textarea>
+                    <textarea class="flk-textarea" id="req-desc-{{ index }}" name="requirement_description" rows="2" maxlength="2000"></textarea>
                 </div>
-                <label class="checkbox-row">
+                <label class="flk-checkbox-row">
                     <input class="uk-checkbox" type="checkbox" name="requirement_mandatory" value="{{ index }}" checked>
                     <span>Mandatory requirement</span>
                 </label>
                 {% if index > 0 %}
-                <div><button type="button" class="uk-btn uk-btn-default" data-remove-req hidden>Remove requirement</button></div>
+                <div><button type="button" class="flk-btn flk-btn-ghost" data-remove-req hidden>Remove requirement</button></div>
                 {% endif %}
             </fieldset>
             {% endfor %}
-            <div><button type="button" class="uk-btn uk-btn-default" data-add-req hidden>Add requirement</button></div>
+            <div><button type="button" class="flk-btn flk-btn-ghost" data-add-req hidden>Add requirement</button></div>
         </section>
 
-        <section class="uk-card panel stack" data-skills>
-            <h2>Required AI skills (optional, enables skill matching)</h2>
+        <section class="flk-stack" data-skills>
+            <h2>Required skills (optional, enables matching)</h2>
             {% for index in range(4) %}
-            <fieldset class="stack" data-skill-row {% if index > 0 %}hidden{% endif %}>
+            <fieldset class="flk-fieldset flk-form-stack" data-skill-row {% if index > 0 %}hidden{% endif %}>
                 <legend>Skill {{ index + 1 }}</legend>
-                <div class="split-fields">
-                    <div class="field">
-                        <label for="skill-{{ index }}">AI skill</label>
-                        <select class="uk-select" id="skill-{{ index }}" name="skill_id">
+                <div class="flk-split-fields">
+                    <div class="flk-field">
+                        <label for="skill-{{ index }}">Skill</label>
+                        <select class="flk-select" id="skill-{{ index }}" name="skill_id">
                             <option value="">None</option>
                             {% for sk in skills %}
                             <option value="{{ sk.SkillID }}">{{ sk.SkillName }} ({{ sk.CategoryName }})</option>
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="field">
+                    <div class="flk-field">
                         <label for="prof-{{ index }}">Minimum proficiency</label>
-                        <select class="uk-select" id="prof-{{ index }}" name="skill_proficiency">
+                        <select class="flk-select" id="prof-{{ index }}" name="skill_proficiency">
                             {% for level in proficiency_levels %}
                             <option value="{{ level }}">{{ level }}</option>
                             {% endfor %}
                         </select>
                     </div>
                 </div>
-                <label class="checkbox-row">
+                <label class="flk-checkbox-row">
                     <input class="uk-checkbox" type="checkbox" name="skill_mandatory" value="{{ index }}" checked>
                     <span>Mandatory skill</span>
                 </label>
                 {% if index > 0 %}
-                <div><button type="button" class="uk-btn uk-btn-default" data-remove-skill hidden>Remove skill</button></div>
+                <div><button type="button" class="flk-btn flk-btn-ghost" data-remove-skill hidden>Remove skill</button></div>
                 {% endif %}
             </fieldset>
             {% endfor %}
-            <div><button type="button" class="uk-btn uk-btn-default" data-add-skill hidden>Add skill</button></div>
+            <div><button type="button" class="flk-btn flk-btn-ghost" data-add-skill hidden>Add skill</button></div>
         </section>
 
-        <div class="actions">
-            <button class="uk-btn uk-btn-primary" type="submit">Publish project</button>
-            <a href="{{ url_for('dashboard') }}">Back to dashboard</a>
+        <div class="flk-form-actions">
+            <button class="flk-btn flk-btn-orange" type="submit">Publish project</button>
+            <a class="flk-text-link" href="{{ url_for('dashboard') }}">Cancel</a>
         </div>
     </form>
 </section>

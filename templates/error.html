@@ -1,11 +1,14 @@
 {% extends "base.html" %}
-{% block title %}{{ title }} · AI Projects and Services{% endblock %}
+{% block title %}{{ title }} · freelancer.lk{% endblock %}
+{% block body_class %} flk-page{% endblock %}
 {% block content %}
-<section class="uk-card panel stack form-panel">
-    <h1>{{ title }}</h1>
-    <p class="muted">{{ message }}</p>
-    <div>
-        <a class="uk-btn uk-btn-primary" href="{{ url_for('home') }}">Return home</a>
+<section class="flk-page-hero flk-page-hero-compact" aria-labelledby="error-page-title">
+    <div class="flk-page-hero-inner flk-form-card">
+        <h1 id="error-page-title">{{ title }}</h1>
+        <p class="flk-page-lead">{{ message }}</p>
+        <div class="flk-state-actions">
+            <a class="flk-btn flk-btn-blue" href="{{ url_for('home') }}">Return home</a>
+        </div>
     </div>
 </section>
 {% endblock %}

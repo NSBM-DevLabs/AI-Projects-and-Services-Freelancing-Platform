@@ -1,58 +1,66 @@
 {% extends "base.html" %}
-{% block title %}{{ service.Title }} · AI Projects and Services{% endblock %}
+{% block title %}{{ service.Title }} · freelancer.lk{% endblock %}
+{% block body_class %} flk-page{% endblock %}
 {% block content %}
-<header class="page-heading marketplace-heading">
-    <a class="back-link" href="{{ url_for('services') }}">← All services</a>
-    <p class="category">{{ service.CategoryName }} · <span class="uk-label badge">{{ service.Status }}</span></p>
-    <h1>{{ service.Title }}</h1>
-    <p>
-        By <a href="{{ url_for('public_profile', freelancer_id=service.FreelancerID) }}">{{ service.FreelancerName }}</a>
-        {% if service.ProfessionalTitle %} · <span class="muted">{{ service.ProfessionalTitle }}</span>{% endif %}
-        {% if service.AverageRating is not none %} · ★ {{ "%.2f"|format(service.AverageRating) }}{% endif %}
-    </p>
-    <p class="muted preserve-lines">{{ service.Description }}</p>
-</header>
+<section class="flk-page-hero flk-page-hero-compact" aria-labelledby="service-detail-title">
+    <div class="flk-page-hero-inner">
+        <a class="flk-back-link" href="{{ url_for('services') }}">All services</a>
+        <div class="flk-service-top" style="justify-content: flex-start; margin-bottom: 0.65rem;">
+            <span class="flk-cat-pill"><span class="flk-dot flk-dot-blue"></span>{{ service.CategoryName }}</span>
+            <span class="flk-status-pill">{{ service.Status }}</span>
+        </div>
+        <h1 id="service-detail-title">{{ service.Title }}</h1>
+        <div class="flk-meta-line">
+            <span>By <a class="flk-freelancer" href="{{ url_for('public_profile', freelancer_id=service.FreelancerID) }}">{{ service.FreelancerName }}</a></span>
+            {% if service.ProfessionalTitle %}<span>· {{ service.ProfessionalTitle }}</span>{% endif %}
+            {% if service.AverageRating is not none %}<span>· ★ {{ "%.2f"|format(service.AverageRating) }}</span>{% endif %}
+        </div>
+        <p class="flk-page-lead flk-preserve-lines">{{ service.Description }}</p>
+    </div>
+</section>
 
-<section class="grid">
-    <article class="uk-card panel stack">
-        <h2>Service terms</h2>
-        <p class="package-price">USD {{ "%.2f"|format(service.Price) }}</p>
-        <p class="muted">{{ service.DeliveryDays }} {{ 'day' if service.DeliveryDays == 1 else 'days' }} estimated delivery</p>
+<section class="flk-two-col">
+    <article class="flk-card flk-stack">
+        <h2>Package terms</h2>
+        <p class="flk-stat-val">USD {{ "%.2f"|format(service.Price) }}</p>
+        <p class="flk-muted" style="margin: 0;">{{ service.DeliveryDays }} {{ 'day' if service.DeliveryDays == 1 else 'days' }} estimated delivery</p>
         {% if is_owner %}
-        <div class="actions">
-            <a class="uk-btn uk-btn-default" href="{{ url_for('edit_service', service_id=service.ServiceID) }}">Edit service</a>
+        <div class="flk-form-actions">
+            <a class="flk-btn flk-btn-blue" href="{{ url_for('edit_service', service_id=service.ServiceID) }}">Edit service</a>
         </div>
         {% endif %}
     </article>
 
     {% if not current_user %}
-    <article class="uk-card panel stack">
-        <h2>Interested in this service?</h2>
-        <p class="muted">Log in or create a client account to send your project requirements to {{ service.FreelancerName }}.</p>
-        <div>
-            <a class="uk-btn uk-btn-primary" href="{{ url_for('login', next=url_for('service_detail', service_id=service.ServiceID)) }}">Log in to request</a>
+    <article class="flk-card flk-stack">
+        <h2>Interested in this package?</h2>
+        <p class="flk-muted" style="margin: 0;">Log in or create a client account to send your project requirements to {{ service.FreelancerName }}.</p>
+        <div class="flk-form-actions">
+            <a class="flk-btn flk-btn-green" href="{{ url_for('login', next=url_for('service_detail', service_id=service.ServiceID)) }}">Log in to request</a>
         </div>
     </article>
     {% elif current_user.RoleName == 'Client' and service.Status == 'Active' and service.FreelancerAccountStatus == 'Active' %}
-    <article class="uk-card panel stack">
+    <article class="flk-card flk-stack">
         <h2>Request this service</h2>
-        <form method="post" class="stack">
+        <form method="post" class="flk-form-stack">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="split-fields">
-                <div class="field">
+            <div class="flk-split-fields">
+                <div class="flk-field">
                     <label for="requested_amount">Offer amount (USD)</label>
-                    <input class="uk-input" id="requested_amount" name="requested_amount" type="number" min="0.01" step="0.01" required value="{{ request.form.get('requested_amount', '%.2f'|format(service.Price)) }}">
+                    <input class="flk-input" id="requested_amount" name="requested_amount" type="number" min="0.01" step="0.01" required value="{{ request.form.get('requested_amount', '%.2f'|format(service.Price)) }}">
                 </div>
-                <div class="field">
+                <div class="flk-field">
                     <label for="requested_delivery_days">Requested delivery (days)</label>
-                    <input class="uk-input" id="requested_delivery_days" name="requested_delivery_days" type="number" min="1" max="365" step="1" required value="{{ request.form.get('requested_delivery_days', service.DeliveryDays) }}">
+                    <input class="flk-input" id="requested_delivery_days" name="requested_delivery_days" type="number" min="1" max="365" step="1" required value="{{ request.form.get('requested_delivery_days', service.DeliveryDays) }}">
                 </div>
             </div>
-            <div class="field">
+            <div class="flk-field">
                 <label for="requirements">Project requirements</label>
-                <textarea class="uk-textarea" id="requirements" name="requirements" rows="5" maxlength="4000" required>{{ request.form.get('requirements', '') }}</textarea>
+                <textarea class="flk-textarea" id="requirements" name="requirements" rows="5" maxlength="4000" required>{{ request.form.get('requirements', '') }}</textarea>
             </div>
-            <div><button class="uk-btn uk-btn-primary" type="submit">Send service request</button></div>
+            <div class="flk-form-actions">
+                <button class="flk-btn flk-btn-green" type="submit">Send service request</button>
+            </div>
         </form>
     </article>
     {% endif %}
