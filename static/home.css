@@ -1169,10 +1169,25 @@ body.flk-page .flash-info {
     border-left-color: var(--flk-blue);
 }
 
+body.flk-page .flk-progress-track {
+    width: 100%;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: var(--flk-border);
+    overflow: hidden;
+}
+
+body.flk-page .flk-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--flk-green);
+}
+
 @media (max-width: 720px) {
     body.flk-page .flk-split-fields,
     body.flk-page .flk-two-col {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
 
