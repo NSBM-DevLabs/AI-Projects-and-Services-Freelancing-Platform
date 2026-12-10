@@ -1,3 +1,4 @@
+-- Core table definitions and constraints for the freelancing platform
 -- Database creation and table definitions
 -- Requires SQL Server 2017 or later
 -- Target: SQL Server 2025 Express
