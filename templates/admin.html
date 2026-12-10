@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Administrator Panel - freelancer.lk{% endblock %}
 {% block body_class %} inner-page{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='admin-pagination.js') }}" defer></script>
+{% endblock %}
 {% block content %}
 <section class="page-header page-header-small" aria-labelledby="admin-title">
     <div class="page-header-inner">
@@ -22,133 +25,139 @@
     <div class="dashboard-content">
         <section class="box stack-list">
             <h2 id="disputes">Disputes</h2>
-            {% for d in disputes %}
-            <article class="box stack-list">
-                <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
-                    <div>
-                        <a class="user-link" href="{{ url_for('project_detail', project_id=d.ProjectID) }}">{{ d.ProjectTitle }}</a> - {{ d.Subject }}
-                        <br><span class="muted-text">Raised by {{ d.RaisedByName }}</span>
-                    </div>
-                    <span class="status-badge">{{ d.Status }}</span>
-                </div>
-                <p class="pre-lines" style="margin: 0;">{{ d.Description }}</p>
-                {% if d.ResolutionNotes %}
-                <p style="margin: 0;"><strong>Resolution notes:</strong> {{ d.ResolutionNotes }}</p>
-                {% endif %}
-                {% if d.Status in ('Open', 'UnderReview') %}
-                <form method="post" action="{{ url_for('admin_update_dispute', dispute_id=d.DisputeID) }}" class="form-list">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <div class="two-col-fields">
-                        <div class="form-group">
-                            <label for="disp-status-{{ d.DisputeID }}">Status</label>
-                            <select class="select-box" id="disp-status-{{ d.DisputeID }}" name="status">
-                                {% for st in dispute_statuses %}
-                                <option value="{{ st }}" {% if d.Status == st %}selected{% endif %}>{{ st }}</option>
-                                {% endfor %}
-                            </select>
+            <div class="stack-list" data-admin-page="disputes" tabindex="-1">
+                {% for d in disputes %}
+                <article class="box stack-list">
+                    <div class="card-footer" style="margin-top: 0; padding-top: 0; border-top: 0;">
+                        <div>
+                            <a class="user-link" href="{{ url_for('project_detail', project_id=d.ProjectID) }}">{{ d.ProjectTitle }}</a> - {{ d.Subject }}
+                            <br><span class="muted-text">Raised by {{ d.RaisedByName }}</span>
                         </div>
-                        <div class="form-group">
-                            <label for="disp-notes-{{ d.DisputeID }}">Resolution notes (required to Resolve/Reject)</label>
-                            <input class="input-box" id="disp-notes-{{ d.DisputeID }}" name="resolution_notes" maxlength="2000" value="{{ d.ResolutionNotes or '' }}">
+                        <span class="status-badge">{{ d.Status }}</span>
+                    </div>
+                    <p class="pre-lines" style="margin: 0;">{{ d.Description }}</p>
+                    {% if d.ResolutionNotes %}
+                    <p style="margin: 0;"><strong>Resolution notes:</strong> {{ d.ResolutionNotes }}</p>
+                    {% endif %}
+                    {% if d.Status in ('Open', 'UnderReview') %}
+                    <form method="post" action="{{ url_for('admin_update_dispute', dispute_id=d.DisputeID) }}" class="form-list">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="two-col-fields">
+                            <div class="form-group">
+                                <label for="disp-status-{{ d.DisputeID }}">Status</label>
+                                <select class="select-box" id="disp-status-{{ d.DisputeID }}" name="status">
+                                    {% for st in dispute_statuses %}
+                                    <option value="{{ st }}" {% if d.Status == st %}selected{% endif %}>{{ st }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="disp-notes-{{ d.DisputeID }}">Resolution notes (required to Resolve/Reject)</label>
+                                <input class="input-box" id="disp-notes-{{ d.DisputeID }}" name="resolution_notes" maxlength="2000" value="{{ d.ResolutionNotes or '' }}">
+                            </div>
                         </div>
-                    </div>
-                    <div class="form-buttons" style="margin-top: 0;">
-                        <button type="submit" class="btn btn-blue">Update dispute</button>
-                    </div>
-                </form>
-                {% endif %}
-            </article>
-            {% else %}
-            <p class="muted-text" style="margin: 0;">No disputes recorded.</p>
-            {% endfor %}
-            {% with pagination=disputes_pagination, endpoint='admin_dashboard', limit_param='disputes_limit', offset_param='disputes_offset', label='Disputes' %}
-            {% include "_pagination.html" %}
-            {% endwith %}
+                        <div class="form-buttons" style="margin-top: 0;">
+                            <button type="submit" class="btn btn-blue">Update dispute</button>
+                        </div>
+                    </form>
+                    {% endif %}
+                </article>
+                {% else %}
+                <p class="muted-text" style="margin: 0;">No disputes recorded.</p>
+                {% endfor %}
+                {% with pagination=disputes_pagination, endpoint='admin_dashboard', limit_param='disputes_limit', offset_param='disputes_offset', label='Disputes' %}
+                {% include "_pagination.html" %}
+                {% endwith %}
+            </div>
         </section>
 
         <section class="box stack-list">
             <h2 id="refunds">Refundable simulated payments (active assignments)</h2>
-            {% if refundable_payments %}
-            <div class="table-box">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Project</th>
-                            <th>Client</th>
-                            <th>Reference</th>
-                            <th>Amount</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for py in refundable_payments %}
-                        <tr>
-                            <td><a class="user-link" href="{{ url_for('project_detail', project_id=py.ProjectID) }}">{{ py.ProjectTitle }}</a></td>
-                            <td>{{ py.ClientName }}</td>
-                            <td>{{ py.TransactionReference }}</td>
-                            <td>LKR {{ "%.2f"|format(py.Amount) }}</td>
-                            <td>
-                                <form method="post" action="{{ url_for('admin_refund_payment', payment_id=py.PaymentID) }}">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-red">Refund payment</button>
-                                </form>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+            <div class="stack-list" data-admin-page="refundable_payments" tabindex="-1">
+                {% if refundable_payments %}
+                <div class="table-box">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Project</th>
+                                <th>Client</th>
+                                <th>Reference</th>
+                                <th>Amount</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for py in refundable_payments %}
+                            <tr>
+                                <td><a class="user-link" href="{{ url_for('project_detail', project_id=py.ProjectID) }}">{{ py.ProjectTitle }}</a></td>
+                                <td>{{ py.ClientName }}</td>
+                                <td>{{ py.TransactionReference }}</td>
+                                <td>LKR {{ "%.2f"|format(py.Amount) }}</td>
+                                <td>
+                                    <form method="post" action="{{ url_for('admin_refund_payment', payment_id=py.PaymentID) }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-red">Refund payment</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="muted-text" style="margin: 0;">No active refundable payments right now.</p>
+                {% endif %}
+                {% with pagination=refundable_payments_pagination, endpoint='admin_dashboard', limit_param='refundable_payments_limit', offset_param='refundable_payments_offset', label='Refundable payments' %}
+                {% include "_pagination.html" %}
+                {% endwith %}
             </div>
-            {% else %}
-            <p class="muted-text" style="margin: 0;">No active refundable payments right now.</p>
-            {% endif %}
-            {% with pagination=refundable_payments_pagination, endpoint='admin_dashboard', limit_param='refundable_payments_limit', offset_param='refundable_payments_offset', label='Refundable payments' %}
-            {% include "_pagination.html" %}
-            {% endwith %}
         </section>
 
         <section class="box stack-list">
             <h2 id="users">User accounts</h2>
-            <div class="table-box">
-                <table class="records-table action-records" role="table">
-                    <thead role="rowgroup">
-                        <tr role="row">
-                            <th scope="col" role="columnheader">Name</th>
-                            <th scope="col" role="columnheader">Email</th>
-                            <th scope="col" role="columnheader">Role</th>
-                            <th scope="col" role="columnheader">Status</th>
-                            <th scope="col" role="columnheader">Moderate</th>
-                        </tr>
-                    </thead>
-                    <tbody role="rowgroup">
-                        {% for u in users %}
-                        <tr role="row">
-                            <td role="cell">{{ u.FullName }}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Email</span>{{ u.Email }}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Role</span>{{ u.RoleName }}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="status-badge">{{ u.Status }}</span></td>
-                            <td class="record-action-cell" role="cell">
-                                {% if u.UserID != current_user.UserID %}
-                                <form method="post" action="{{ url_for('admin_update_user_status', user_id=u.UserID) }}" class="form-buttons" style="margin-top: 0;">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <select class="select-box" style="width: auto; min-width: 8rem;" name="status" aria-label="Status for {{ u.Email }}">
-                                        {% for st in user_statuses %}
-                                        <option value="{{ st }}" {% if u.Status == st %}selected{% endif %}>{{ st }}</option>
-                                        {% endfor %}
-                                    </select>
-                                    <button type="submit" class="btn btn-outline">Save</button>
-                                </form>
-                                {% else %}
-                                <span class="muted-text">Current account</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+            <div class="stack-list" data-admin-page="users" tabindex="-1">
+                <div class="table-box">
+                    <table class="records-table action-records" role="table">
+                        <thead role="rowgroup">
+                            <tr role="row">
+                                <th scope="col" role="columnheader">Name</th>
+                                <th scope="col" role="columnheader">Email</th>
+                                <th scope="col" role="columnheader">Role</th>
+                                <th scope="col" role="columnheader">Status</th>
+                                <th scope="col" role="columnheader">Moderate</th>
+                            </tr>
+                        </thead>
+                        <tbody role="rowgroup">
+                            {% for u in users %}
+                            <tr role="row">
+                                <td role="cell">{{ u.FullName }}</td>
+                                <td role="cell"><span class="record-label" aria-hidden="true">Email</span>{{ u.Email }}</td>
+                                <td role="cell"><span class="record-label" aria-hidden="true">Role</span>{{ u.RoleName }}</td>
+                                <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="status-badge">{{ u.Status }}</span></td>
+                                <td class="record-action-cell" role="cell">
+                                    {% if u.UserID != current_user.UserID %}
+                                    <form method="post" action="{{ url_for('admin_update_user_status', user_id=u.UserID) }}" class="form-buttons" style="margin-top: 0;">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <select class="select-box" style="width: auto; min-width: 8rem;" name="status" aria-label="Status for {{ u.Email }}">
+                                            {% for st in user_statuses %}
+                                            <option value="{{ st }}" {% if u.Status == st %}selected{% endif %}>{{ st }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        <button type="submit" class="btn btn-outline">Save</button>
+                                    </form>
+                                    {% else %}
+                                    <span class="muted-text">Current account</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% with pagination=users_pagination, endpoint='admin_dashboard', limit_param='users_limit', offset_param='users_offset', label='Users' %}
+                {% include "_pagination.html" %}
+                {% endwith %}
             </div>
-            {% with pagination=users_pagination, endpoint='admin_dashboard', limit_param='users_limit', offset_param='users_offset', label='Users' %}
-            {% include "_pagination.html" %}
-            {% endwith %}
         </section>
 
         <section class="two-col">
@@ -168,22 +177,24 @@
                         <button type="submit" class="btn btn-green">Add category</button>
                     </div>
                 </form>
-                <div class="stack-list">
-                    {% for cat in categories %}
-                    <div class="card-footer" style="margin-top: 0; padding-top: 0.65rem;">
-                        <span>{{ cat.CategoryName }}</span>
-                        <form method="post" action="{{ url_for('admin_toggle_category', category_id=cat.CategoryID) }}">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-outline" name="is_active" value="{{ '0' if cat.IsActive else '1' }}">
-                                {{ "Deactivate" if cat.IsActive else "Activate" }}
-                            </button>
-                        </form>
+                <div class="stack-list" data-admin-page="categories" tabindex="-1">
+                    <div class="stack-list">
+                        {% for cat in categories %}
+                        <div class="card-footer" style="margin-top: 0; padding-top: 0.65rem;">
+                            <span>{{ cat.CategoryName }}</span>
+                            <form method="post" action="{{ url_for('admin_toggle_category', category_id=cat.CategoryID) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline" name="is_active" value="{{ '0' if cat.IsActive else '1' }}">
+                                    {{ "Deactivate" if cat.IsActive else "Activate" }}
+                                </button>
+                            </form>
+                        </div>
+                        {% endfor %}
                     </div>
-                    {% endfor %}
+                    {% with pagination=categories_pagination, endpoint='admin_dashboard', limit_param='categories_limit', offset_param='categories_offset', label='Categories' %}
+                    {% include "_pagination.html" %}
+                    {% endwith %}
                 </div>
-                {% with pagination=categories_pagination, endpoint='admin_dashboard', limit_param='categories_limit', offset_param='categories_offset', label='Categories' %}
-                {% include "_pagination.html" %}
-                {% endwith %}
             </article>
 
             <article class="box stack-list">
@@ -210,63 +221,67 @@
                         <button type="submit" class="btn btn-blue">Add skill</button>
                     </div>
                 </form>
-                <div class="stack-list">
-                    {% for sk in skills %}
-                    <div class="card-footer" style="margin-top: 0; padding-top: 0.65rem;">
-                        <span>{{ sk.SkillName }} <span class="muted-text">({{ sk.CategoryName }})</span></span>
-                        <form method="post" action="{{ url_for('admin_toggle_skill', skill_id=sk.SkillID) }}">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-outline" name="is_active" value="{{ '0' if sk.IsActive else '1' }}">
-                                {{ "Deactivate" if sk.IsActive else "Activate" }}
-                            </button>
-                        </form>
+                <div class="stack-list" data-admin-page="skills" tabindex="-1">
+                    <div class="stack-list">
+                        {% for sk in skills %}
+                        <div class="card-footer" style="margin-top: 0; padding-top: 0.65rem;">
+                            <span>{{ sk.SkillName }} <span class="muted-text">({{ sk.CategoryName }})</span></span>
+                            <form method="post" action="{{ url_for('admin_toggle_skill', skill_id=sk.SkillID) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline" name="is_active" value="{{ '0' if sk.IsActive else '1' }}">
+                                    {{ "Deactivate" if sk.IsActive else "Activate" }}
+                                </button>
+                            </form>
+                        </div>
+                        {% endfor %}
                     </div>
-                    {% endfor %}
+                    {% with pagination=skills_pagination, endpoint='admin_dashboard', limit_param='skills_limit', offset_param='skills_offset', label='Skills' %}
+                    {% include "_pagination.html" %}
+                    {% endwith %}
                 </div>
-                {% with pagination=skills_pagination, endpoint='admin_dashboard', limit_param='skills_limit', offset_param='skills_offset', label='Skills' %}
-                {% include "_pagination.html" %}
-                {% endwith %}
             </article>
         </section>
 
         <section class="box stack-list">
             <h2 id="moderation">Services moderation</h2>
-            <div class="table-box records-wrap">
-                <table class="records-table action-records" role="table">
-                    <thead role="rowgroup">
-                        <tr role="row">
-                            <th scope="col" role="columnheader">Service</th>
-                            <th scope="col" role="columnheader">Freelancer</th>
-                            <th scope="col" role="columnheader">Price</th>
-                            <th scope="col" role="columnheader">Status</th>
-                            <th scope="col" role="columnheader">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody role="rowgroup">
-                        {% for svc in services %}
-                        <tr role="row">
-                            <td role="cell"><a class="user-link" href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Freelancer</span>{{ svc.FreelancerName }}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Price</span>LKR {{ "%.2f"|format(svc.Price) }}</td>
-                            <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="status-badge">{{ svc.Status }}</span></td>
-                            <td class="record-action-cell" role="cell">
-                                <form method="post" action="{{ url_for('admin_toggle_service', service_id=svc.ServiceID) }}">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    {% if svc.Status == 'Active' %}
-                                    <button type="submit" class="btn btn-outline" name="status" value="Inactive">Deactivate</button>
-                                    {% else %}
-                                    <button type="submit" class="btn btn-green" name="status" value="Active">Activate</button>
-                                    {% endif %}
-                                </form>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+            <div class="stack-list" data-admin-page="services" tabindex="-1">
+                <div class="table-box records-wrap">
+                    <table class="records-table action-records" role="table">
+                        <thead role="rowgroup">
+                            <tr role="row">
+                                <th scope="col" role="columnheader">Service</th>
+                                <th scope="col" role="columnheader">Freelancer</th>
+                                <th scope="col" role="columnheader">Price</th>
+                                <th scope="col" role="columnheader">Status</th>
+                                <th scope="col" role="columnheader">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody role="rowgroup">
+                            {% for svc in services %}
+                            <tr role="row">
+                                <td role="cell"><a class="user-link" href="{{ url_for('service_detail', service_id=svc.ServiceID) }}">{{ svc.Title }}</a></td>
+                                <td role="cell"><span class="record-label" aria-hidden="true">Freelancer</span>{{ svc.FreelancerName }}</td>
+                                <td role="cell"><span class="record-label" aria-hidden="true">Price</span>LKR {{ "%.2f"|format(svc.Price) }}</td>
+                                <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="status-badge">{{ svc.Status }}</span></td>
+                                <td class="record-action-cell" role="cell">
+                                    <form method="post" action="{{ url_for('admin_toggle_service', service_id=svc.ServiceID) }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        {% if svc.Status == 'Active' %}
+                                        <button type="submit" class="btn btn-outline" name="status" value="Inactive">Deactivate</button>
+                                        {% else %}
+                                        <button type="submit" class="btn btn-green" name="status" value="Active">Activate</button>
+                                        {% endif %}
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% with pagination=services_pagination, endpoint='admin_dashboard', limit_param='services_limit', offset_param='services_offset', label='Services' %}
+                {% include "_pagination.html" %}
+                {% endwith %}
             </div>
-            {% with pagination=services_pagination, endpoint='admin_dashboard', limit_param='services_limit', offset_param='services_offset', label='Services' %}
-            {% include "_pagination.html" %}
-            {% endwith %}
         </section>
     </div>
 </div>
