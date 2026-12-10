@@ -296,7 +296,7 @@ def create_app():
     @app.get("/")
     def home():
         try:
-            featured = queries.list_services(active_only=True, limit=3)
+            featured = queries.list_services(active_only=True, limit=6)
         except db.DatabaseError:
             return render_template("index.html", services=(), catalog_unavailable=True)
         return render_template("index.html", services=featured, catalog_unavailable=False)
