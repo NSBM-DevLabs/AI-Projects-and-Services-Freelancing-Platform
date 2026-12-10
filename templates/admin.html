@@ -109,24 +109,24 @@
         <section class="box stack-list">
             <h2 id="users">User accounts</h2>
             <div class="table-box">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Name</th>
-                            <th>Email</th>
-                            <th>Role</th>
-                            <th>Status</th>
-                            <th>Moderate</th>
+                <table class="records-table action-records" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">Name</th>
+                            <th scope="col" role="columnheader">Email</th>
+                            <th scope="col" role="columnheader">Role</th>
+                            <th scope="col" role="columnheader">Status</th>
+                            <th scope="col" role="columnheader">Moderate</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                         {% for u in users %}
-                        <tr>
-                            <td>{{ u.FullName }}</td>
-                            <td>{{ u.Email }}</td>
-                            <td>{{ u.RoleName }}</td>
-                            <td><span class="status-badge">{{ u.Status }}</span></td>
-                            <td>
+                        <tr role="row">
+                            <td role="cell">{{ u.FullName }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Email</span>{{ u.Email }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Role</span>{{ u.RoleName }}</td>
+                            <td role="cell"><span class="record-label" aria-hidden="true">Status</span><span class="status-badge">{{ u.Status }}</span></td>
+                            <td class="record-action-cell" role="cell">
                                 {% if u.UserID != current_user.UserID %}
                                 <form method="post" action="{{ url_for('admin_update_user_status', user_id=u.UserID) }}" class="form-buttons" style="margin-top: 0;">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -232,7 +232,7 @@
         <section class="box stack-list">
             <h2 id="moderation">Services moderation</h2>
             <div class="table-box records-wrap">
-                <table class="records-table" role="table">
+                <table class="records-table action-records" role="table">
                     <thead role="rowgroup">
                         <tr role="row">
                             <th scope="col" role="columnheader">Service</th>
