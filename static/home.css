@@ -131,6 +131,9 @@ body.inner-page .site-nav .uk-btn-default:hover {
 
 /* Home hero section */
 body.home .hero-box {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
     padding: 72px 20px 64px;
     background: linear-gradient(180deg, rgba(120, 186, 238, 0.22) 0%, #ffffff 100%);
     text-align: center;
