@@ -11,6 +11,14 @@ A group project for PUSL2019 – Information Management & Retrieval. Clients hir
 
 The interface uses Flask, Jinja, HTML, CSS and vanilla JavaScript. No Node.js or frontend build step is required.
 
+## Key Features
+
+- **User & Profile Management:** Role-based authentication and profile editing for clients and AI freelancers.
+- **Project & Service Marketplace:** Browse AI services, post project requests, and submit freelancer proposals.
+- **Assignment & Workflow Tracking:** Manage active project assignments, milestones, and status updates.
+- **Payments & Dispute Resolution:** Simulated payment processing, user reviews, dispute handling, and platform reporting.
+
+
 ## Database setup
 
 ### Local SQL Server
